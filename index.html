@@ -203,8 +203,14 @@ const OVERVIEW = { pos: [0, 36, 54], target: [0, 2, 0] };
 const TOPVIEW = { pos: [0, 92, 0.01], target: [0, 0, 0] };
 const GATEVIEW = { pos: [-39, 5, 11], target: [-23.97, 1.4, -1.0] };
 
+// 按需渲染脏标记：只有画面真的变了才出帧，静止时完全不画（省电、省 GPU、不发热）
+let needsRender = true;
+function invalidate() { needsRender = true; }
+
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// 固定 1.5：以前 canvas 用 2、后处理用 1.5，最后一遍还要把 1.5 的图放大到 2，纯浪费。
+// 不再随远近景切换像素比——切换 render target 尺寸正是画面闪一下的原因之一。
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 // AgX：高光滚降比 ACES 缓，白墙不会一片死白、窗口不过曝，更接近手机实拍
@@ -213,6 +219,10 @@ renderer.toneMappingExposure = 1.05;
 renderer.localClippingEnabled = true;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// 场景是静态的（只有相机和玻璃门在动，门不投影），阴影贴图算一次就够。
+// 不设 autoUpdate=false 的话每帧都要把 46 万面再画一遍进阴影贴图，是最重的开销。
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -345,6 +355,7 @@ const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerH
 camera.position.set(...OVERVIEW.pos);
 
 const controls = new OrbitControls(camera, renderer.domElement);
+controls.addEventListener('change', () => { needsRender = true; });   // 阻尼期间每帧都会触发
 controls.enableDamping = true;
 controls.dampingFactor = 0.075;
 controls.minDistance = 0.4;
@@ -356,19 +367,18 @@ controls.target.set(...OVERVIEW.target);
 // OutputPass 必须留着，否则 AgX 色调映射和 sRGB 输出会丢，整幅画面发灰。
 // 像素比压到 1.5：46 万三角面 + 全屏 AO 在高分屏上太吃 GPU。
 const composer = new EffectComposer(renderer);
-// EffectComposer 没有 getPixelRatio()，自己记着当前值，切换档位时对比即可
-let composerPR = Math.min(window.devicePixelRatio, 1.5);
-composer.setPixelRatio(composerPR);
+// 与 renderer 固定同一像素比，档位切换不再动它（避免 render target 重建导致闪帧）
+composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 composer.addPass(new RenderPass(scene, camera));
 const gtaoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight, undefined, {
   radius: 0.35,          // 世界单位，家具夹缝尺度
   distanceExponent: 1.5,
   thickness: 0.25,       // 压薄，避免 AO 穿过 0.2 m 的墙
   scale: 1.0,
-  samples: 20,
+  samples: 8,
   screenSpaceRadius: false
-}, { radius: 6, samples: 12, rings: 2 });
-gtaoPass.blendIntensity = 0.45;   // 采样提高后适当压强度，避免噪点变成大片脏影
+}, { radius: 6, samples: 8, rings: 2 });
+gtaoPass.blendIntensity = 0.45;   // 采样从 20 降到 8，强度不变，靠静态渲染把帧补回来
 gtaoPass.output = GTAOPass.OUTPUT.Default;
 // AO 的法线/深度缓冲里不要出现接触阴影贴片和天空背景，
 // 否则贴片会被当成实体、天空会被当成远处法线。只在 GTAO 这一遍临时藏掉。
@@ -387,8 +397,9 @@ gtaoPass.render = function (r, writeBuffer, readBuffer, deltaTime, maskActive) {
 };
 composer.addPass(gtaoPass);
 // 发光标志/屏幕的轻微辉光。阈值 1.0：只让 HDR 过亮的发光材质溢光，白墙不吃光晕。
+// 辉光内部有多级降采样，用半分辨率就够，省一截全屏填充
 const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.35, 1.0);
+  new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.24, 0.35, 1.0);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
@@ -479,82 +490,63 @@ let allMeshes = [];
 let ceilingMeshes = [];   // 吊顶 / 灯盘 / 灯带：总览时隐藏，进房间时显示
 let clipOn = false;
 let lightingOn = true;
-let farMode = false;      // 远景画质档位：总览且相机离目标足够远时开启
-let detailMeshes = [];    // 远景可隐藏的小构件（椅子/摆件/小设备）
-let lastQualityKey = '';  // 画质状态指纹，避免每帧重编译材质
+let farMode = false;
+let farStable = 0;        // 连续多少帧都满足切换条件，杜绝临界抖动
+let lastQualityKey = '';
+
+function requestShadowUpdate() {
+  // 场景静态，阴影贴图只在灯/吊顶/剖切真的变了时重算一次
+  renderer.shadowMap.needsUpdate = true;
+  invalidate();
+}
 
 function setCeilingVisible(on) {
-  ceilingMeshes.forEach(o => { o.visible = on; });
+  let changed = false;
+  ceilingMeshes.forEach(o => { if (o.visible !== on) { o.visible = on; changed = true; } });
+  if (changed) requestShadowUpdate();   // 吊顶投影变了，阴影要重算一次
 }
 
-// 小构件清单只在模型加载后算一次，逐帧只是切 visible
-function collectDetailMeshes() {
-  detailMeshes = [];
-  if (!model) return;
-  const KEEP = /标志|灯箱|发光|屏|显示|出口|门|窗|玻璃|地面|墙|平台|楼梯|天花/i;
-  const box = new THREE.Box3(), size = new THREE.Vector3();
-  model.traverse(o => {
-    if (!o.isMesh || !o.visible) return;
-    if (/^(吊顶|灯盘|灯带)_R/.test(o.name)) return;   // 吊顶类由 setCeilingVisible 单独管
-    // 门/屏这类是 Group，要看父级名字，别把门里的玻璃当小构件藏掉
-    let p = o, keep = false;
-    while (p && p !== model) { if (KEEP.test(p.name)) { keep = true; break; } p = p.parent; }
-    if (keep || KEEP.test(o.name)) return;
-    box.setFromObject(o);
-    if (box.isEmpty()) return;
-    box.getSize(size);
-    if (Math.max(size.x, size.y, size.z) < 0.55) detailMeshes.push(o);
-  });
-  console.log('far-mode detail meshes:', detailMeshes.length);
-}
-function setDetailVisible(on) {
-  detailMeshes.forEach(o => { o.visible = on; });
-}
-
-// 统一的画质入口：光影/平光、实体/剖切、进房间/回总览、远景/近景全部在这里汇合。
-// 远景关掉 AO、辉光、实时阴影、接触阴影、室内灯和小构件，像素比降到 1；
-// 进房间或拉近后全部恢复。原有按钮状态照旧生效。
+// 统一的画质入口。关键原则：档位切换只改灯光数量这类"便宜开关"，
+// 不动材质（不触发 shader 重编译）、不切小构件 visible、不改像素比/阴影开关——
+// 那三样正是"远景/近景一部分模型一闪一闪"的根源。
 function applyQuality() {
   const far = farMode, light = lightingOn;
   const stamp = [far, light, clipOn, !!activeRoom].join('|');
   if (stamp === lastQualityKey) return;
   lastQualityKey = stamp;
 
-  renderer.shadowMap.enabled = light;
-  key.castShadow = light && !far;
+  // 阴影只跟"光影"开关走，远景/近景完全不碰
+  if (renderer.shadowMap.enabled !== light) {
+    renderer.shadowMap.enabled = light;
+    requestShadowUpdate();
+  }
+  if (key.castShadow !== light) { key.castShadow = light; requestShadowUpdate(); }
+
   hemi.intensity = light ? 0.45 : 0.75;
   key.intensity = light ? 1.2 : 1.7;
   fill.intensity = light ? 0.30 : 0.45;
   ambient.intensity = light ? 0.05 : 0.12;
   scene.environmentIntensity = light ? 0.18 : 0.32;
+  // 远景省掉 20 盏室内点光源（每盏都参与所有片元着色，是实打实的开销）；
+  // 亮灭是整体的、渐变的，不会出现"部分模型闪"
   setLocalLights(light && !far);
-  setDetailVisible(!far);
-  setCeilingVisible(!!activeRoom);   // 吊顶类放最后，避免和小构件显隐打架
-  contactGroup.visible = light && !far;
-  gtaoPass.enabled = light && !clipOn && !far;
-  bloomPass.enabled = light && !far;
-
-  const pr = far ? 1 : Math.min(window.devicePixelRatio, 1.5);
-  if (Math.abs(composerPR - pr) > 0.01) {
-    composer.setPixelRatio(pr);
-    composerPR = pr;
-  }
-
-  allMeshes.forEach(o => {
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    const transparent = mats.some(m => m.transparent || (m.opacity !== undefined && m.opacity < 1));
-    o.castShadow = light && !far && !transparent;
-    o.receiveShadow = light;
-  });
-  allMats.forEach(m => { m.needsUpdate = true; });
+  setCeilingVisible(!!activeRoom);
+  contactGroup.visible = light;
+  gtaoPass.enabled = light && !clipOn;
+  bloomPass.enabled = light;
+  invalidate();
 }
 
 function refreshQuality() {
   const dist = camera.position.distanceTo(controls.target);
   const threshold = farMode ? 20 : 26;   // 滞回：26 m 外切远景，20 m 内切回近景
   const wantFar = !activeRoom && dist > threshold;
-  if (wantFar !== farMode) farMode = wantFar;
-  applyQuality();
+  if (wantFar !== farMode) {
+    // 连续 24 帧（约 0.4 秒）都满足才切，镜头在阈值附近小幅晃动不会反复触发
+    if (++farStable >= 24) { farMode = wantFar; farStable = 0; applyQuality(); }
+  } else {
+    farStable = 0;
+  }
 }
 
 // 房间之间的通口（three.js 坐标，z = -Y）。
@@ -635,8 +627,9 @@ function setClip(on) {
   clipOn = on;
   allMats.forEach(m => {
     m.clippingPlanes = on ? [clipPlane] : null;
-    m.needsUpdate = true;
+    m.needsUpdate = true;   // clippingPlanes 改变必须重编译，只在用户点剖切时发生
   });
+  requestShadowUpdate();
   applyQuality();
 }
 let currentMode = 'after';
@@ -819,6 +812,7 @@ function loadModel() {
     scene.add(model);
     buildContactShadows();
     applyMode(currentMode);
+    requestShadowUpdate();   // 模型刚进场，算一次静态阴影（之后不再每帧重画）
     if (new URLSearchParams(location.search).get('clip') === '1') {
       document.querySelectorAll('#clip button').forEach(b => b.classList.toggle('active', b.dataset.clip === 'on'));
       setClip(true);
@@ -826,9 +820,8 @@ function loadModel() {
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
     meta.textContent = `${model.children.length} 个对象 · ${size.x.toFixed(0)} × ${size.z.toFixed(0)} m`;
-    collectDetailMeshes();
     lastQualityKey = '';   // 新材质刚填进 allMats，强制重刷一次画质档位
-    try { refreshQuality(); } catch (e) { console.error('画质初始化失败', e); }
+    try { refreshQuality(); applyQuality(); } catch (e) { console.error('画质初始化失败', e); }
     finishLoad();
   }, event => {
     if (event.lengthComputable && event.total > 0) {
@@ -859,9 +852,10 @@ function applyMode(mode) {
       if (!rec) continue;
       const c = mode === 'before' ? rec.before : rec.after;
       mat.color.setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace);
-      mat.needsUpdate = true;
+      // 只改 uniform，不需要 needsUpdate（那会触发全批 shader 重编译，切配色时卡一下）
     }
   });
+  invalidate();
 }
 
 // 光影 / 平光 切换（实际开关在 applyQuality 里统一执行）
@@ -1095,14 +1089,17 @@ function tryDoorClick(e) {
   if (!rec) return;
   rec.open = !rec.open;
   rec.target = rec.open ? rec.dir * 1.40 : 0;       // 1.40 rad ≈ 80°
+  invalidate();
 }
 
 function updateDoors() {
+  let moving = false;
   for (const d of doors) {
     const diff = d.target - d.pivot.rotation.y;
-    if (Math.abs(diff) > 0.001) d.pivot.rotation.y += diff * 0.18;
+    if (Math.abs(diff) > 0.001) { d.pivot.rotation.y += diff * 0.18; moving = true; }
     else d.pivot.rotation.y = d.target;
   }
+  return moving;
 }
 
 function enterRoom(room, preset) {
@@ -1122,6 +1119,8 @@ function enterRoom(room, preset) {
   setCeilingVisible(true);   // 进房间：显示吊顶
   lastFrame = performance.now();
   hintText.textContent = ROOM_HINT;
+  applyQuality();
+  invalidate();
 }
 
 function exitRoom() {
@@ -1133,6 +1132,8 @@ function exitRoom() {
   setCeilingVisible(false);   // 回总览：隐藏吊顶
   controls.target.set(camera.position.x, 1.5, camera.position.z);
   hintText.textContent = ORBIT_HINT;
+  applyQuality();
+  invalidate();
 }
 
 // 机位飞行
@@ -1149,6 +1150,7 @@ function flyTo(pos, target, dur = 900) {
 }
 renderer.domElement.addEventListener('pointerdown', e => {
   anim = null;
+  invalidate();
   moved = 0;
   lastX = e.clientX;
   lastY = e.clientY;
@@ -1167,6 +1169,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   moved += Math.abs(dx) + Math.abs(dy);
   fpYaw -= dx * 0.0026;
   fpPitch = clampNum(fpPitch - dy * 0.0026, -1.48, 1.48);
+  invalidate();
 });
 renderer.domElement.addEventListener('pointerup', e => {
   dragging = false;
@@ -1183,15 +1186,17 @@ renderer.domElement.addEventListener('wheel', e => {
   tryMove(fwd.x * step, fwd.z * step);
   checkPortalCross();
   syncCameraHeight();
+  invalidate();
 }, { passive: false });
 window.addEventListener('keydown', e => {
   if (!activeRoom) return;
   if (['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'].includes(e.code)) {
     e.preventDefault();
     keys.add(e.code);
+    invalidate();
   }
 });
-window.addEventListener('keyup', e => keys.delete(e.code));
+window.addEventListener('keyup', e => { keys.delete(e.code); invalidate(); });
 
 renderer.domElement.addEventListener('dblclick', () => {
   document.querySelectorAll('.chip').forEach((x, i) => x.classList.toggle('active', i === 0));
@@ -1203,15 +1208,18 @@ const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 function loop(now) {
   requestAnimationFrame(loop);
-  refreshQuality();   // 每帧判定远景/近景，状态没变时立即返回
+
+  // 动画/阻尼期间必须持续出帧，静止时一帧都不画
+  let active = false;
   if (anim) {
+    active = true;
     const k = Math.min((now - anim.start) / anim.dur, 1);
     const e = ease(k);
     camera.position.lerpVectors(anim.p0, anim.p1, e);
     controls.target.lerpVectors(anim.t0, anim.t1, e);
     if (k >= 1) anim = null;
   }
-  if (!activeRoom) controls.update();
+  if (!activeRoom && controls.update()) active = true;   // OrbitControls 阻尼未停
   if (activeRoom) {
     const dt = Math.min((now - lastFrame) / 1000, 0.05);
     lastFrame = now;
@@ -1224,25 +1232,32 @@ function loop(now) {
     if (keys.has('KeyD') || keys.has('ArrowRight')) mv.add(right);
     if (keys.has('KeyA') || keys.has('ArrowLeft')) mv.sub(right);
     if (mv.lengthSq() > 0) {
+      active = true;
       mv.normalize().multiplyScalar(speed);
       tryMove(mv.x, mv.z);
       checkPortalCross();
       syncCameraHeight();
-        }
+    }
     // 人在真实走动时视线一直在轻微起伏；画面绝对平稳反而像在看视频
     const moving = mv.lengthSq() > 0;
     const runK = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 1.3 : 1.0;
     bobAmp += ((moving ? 1 : 0) - bobAmp) * Math.min(1, dt * 5);
     if (moving) bobPhase += dt * 10.5 * runK;
+    if (bobAmp > 0.002) active = true;   // 起伏衰减到静止为止
     camera.rotation.set(fpPitch, fpYaw, 0);
   }
+  if (updateDoors()) active = true;
+  refreshQuality();   // 每帧判定远景/近景；稳定 24 帧才切，状态没变立即返回
+
+  if (!active && !needsRender) return;   // 画面没变：跳过整帧，零 GPU 开销
+  needsRender = false;
+
   // 起伏只在渲染这一帧临时加上，不写回相机真实高度
   let bobLift = 0;
   if (activeRoom && bobAmp > 0.002) {
     bobLift = Math.sin(bobPhase) * 0.013 * bobAmp;
     camera.position.y += bobLift;
   }
-  updateDoors();
   composer.render();
   if (bobLift) camera.position.y -= bobLift;
 }
@@ -1253,6 +1268,9 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.setSize(window.innerWidth / 2, window.innerHeight / 2);
+  requestShadowUpdate();
+  invalidate();
 });
 </script>
 </body>
