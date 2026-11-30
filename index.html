@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>科创中心 · 装修效果查看器</title>
+<style>
+  :root{
+    --bg:#0e1013;
+    --panel:rgba(20,23,28,.78);
+    --stroke:rgba(255,255,255,.10);
+    --text:#e9eaec;
+    --muted:#9aa0a8;
+    --brand:#0FDC78;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    overflow:hidden;}
+  canvas{display:block;position:fixed;inset:0;cursor:grab;}
+  /* 极轻暗角：只压画面四角，不碰 HUD，也不走后处理链 */
+  #vignette{position:fixed;inset:0;z-index:5;pointer-events:none;
+    background:radial-gradient(ellipse 78% 74% at 50% 48%, transparent 56%, rgba(0,0,0,.16) 100%);}
+  canvas:active{cursor:grabbing;}
+  .hud{position:fixed;z-index:10;background:var(--panel);border:1px solid var(--stroke);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:12px;}
+  #top{top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;
+    padding:10px 12px 10px 16px;gap:12px;pointer-events:none;}
+  #top > *{pointer-events:auto;}
+  .brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;letter-spacing:.2px;}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--brand);box-shadow:0 0 10px rgba(15,220,120,.8);}
+  .sub{color:var(--muted);font-size:12px;font-weight:400;margin-left:2px;}
+  .seg{display:flex;background:rgba(255,255,255,.06);border:1px solid var(--stroke);border-radius:9px;padding:3px;gap:2px;}
+  .controls{display:flex;gap:8px;align-items:center;}
+  .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;
+    padding:6px 14px;border-radius:7px;cursor:pointer;transition:.15s;}
+  .seg button:hover{color:var(--text);}
+  .seg button.active{background:rgba(15,220,120,.16);color:#8bf3bb;}
+  #bottom{left:16px;right:16px;bottom:16px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;}
+  .rooms{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;}
+  .rooms::-webkit-scrollbar{display:none;}
+  .chip{flex:0 0 auto;border:1px solid var(--stroke);background:rgba(255,255,255,.04);color:var(--muted);
+    font:inherit;font-size:13px;padding:7px 14px;border-radius:999px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .chip:hover{color:var(--text);border-color:rgba(255,255,255,.24);}
+  .chip.active{color:#8bf3bb;border-color:rgba(15,220,120,.55);background:rgba(15,220,120,.12);}
+  .hint{color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+  .hint kbd{font-family:inherit;color:var(--text);background:rgba(255,255,255,.08);
+    border:1px solid var(--stroke);border-radius:4px;padding:1px 5px;font-size:11px;}
+  #loading{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
+    flex-direction:column;gap:14px;background:var(--bg);color:var(--muted);font-size:14px;transition:opacity .4s;}
+  .spinner{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.12);
+    border-top-color:var(--brand);animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #loading.hide{opacity:0;pointer-events:none;}
+  #err{color:#ff8a80;max-width:520px;text-align:center;line-height:1.6;font-size:13px;}
+</style>
+</head>
+<body>
+<div id="vignette"></div>
+
+<div id="top" class="hud">
+  <div class="brand">
+    <span class="dot"></span>
+    科创中心 · 装修效果
+    <span class="sub" id="meta">加载中</span>
+  </div>
+  <div class="controls">
+    <div class="seg" id="light">
+      <button data-light="on" class="active">光影</button>
+      <button data-light="off">平光</button>
+    </div>
+    <div class="seg" id="clip">
+      <button data-clip="off" class="active">实体</button>
+      <button data-clip="on">剖切</button>
+    </div>
+    <div class="seg" id="mode">
+      <button data-mode="after" class="active">改后</button>
+      <button data-mode="before">改前</button>
+    </div>
+  </div>
+</div>
+
+<div id="bottom" class="hud">
+  <div class="rooms" id="rooms"></div>
+  <div class="hint">
+    <span id="hintText">左键拖拽旋转 · 滚轮缩放 · 右键平移 · 双击回到总览</span>
+    <span style="display:flex;gap:10px;align-items:center;">材质配色：<kbd>改前</kbd> / <kbd>改后</kbd> 实时切换 · 点击玻璃门开合</span>
+  </div>
+</div>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <div>正在加载模型…</div>
+  <div id="err"></div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+const OVERVIEW = { pos: [0, 36, 54], target: [0, 2, 0] };
+const TOPVIEW = { pos: [0, 92, 0.01], target: [0, 0, 0] };
+const GATEVIEW = { pos: [-39, 5, 11], target: [-23.97, 1.4, -1.0] };
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+// AgX：高光滚降比 ACES 缓，白墙不会一片死白、窗口不过曝，更接近手机实拍
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.localClippingEnabled = true;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+
+// 天空：竖直渐变的等距圆柱贴图。模型没有天穹/远景，室外是空的，
+// 玻璃门窗看出去原来会露出页面底色（近黑），现在换成天空。
+function makeSkyTexture() {
+  const c = document.createElement('canvas');
+  c.width = 8;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0.00, '#8fb6da');   // 天顶
+  g.addColorStop(0.30, '#b9d2e8');
+  g.addColorStop(0.47, '#dfe8f0');
+  g.addColorStop(0.50, '#e9ece8');   // 地平线
+  g.addColorStop(0.56, '#c3c8c1');
+  g.addColorStop(1.00, '#a8aea6');   // 朝下：雾色，让白墙有对比
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 8, 512);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  return t;
+}
+scene.background = makeSkyTexture();
+
+// 环境反射贴图：和背景分开做。等距圆柱投影，带上方的太阳亮斑和下方地面色，
+// 这样地板反的是天光、墙面上亮下灰，室内才有方向感；纯中性环境会显得发平。
+function makeSkyEnvTexture() {
+  const W = 512, H = 256;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0.00, '#7ea9cf');   // 天顶
+  g.addColorStop(0.34, '#b6d0e6');
+  g.addColorStop(0.47, '#e6eef4');   // 地平线附近最亮
+  g.addColorStop(0.52, '#cfd3cc');
+  g.addColorStop(0.72, '#9aa096');   // 地面
+  g.addColorStop(1.00, '#6e746b');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // 太阳：柔和亮斑落在侧上方，给反射一个明确方向
+  const sx = W * 0.62, sy = H * 0.30, sr = W * 0.17;
+  const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+  sg.addColorStop(0.00, 'rgba(255,250,238,0.95)');
+  sg.addColorStop(0.35, 'rgba(255,246,228,0.42)');
+  sg.addColorStop(0.70, 'rgba(240,242,238,0.12)');
+  sg.addColorStop(1.00, 'rgba(240,242,238,0)');
+  ctx.fillStyle = sg;
+  ctx.beginPath();
+  ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+  ctx.fill();
+
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  return t;
+}
+
+// 微观法线：细噪声生成的平铺法线图，给带贴图的表面一点细小起伏。
+// 强度压得很低，只让高光碎一点，不把木纹/布面变成磨砂。
+function makeMicroNormalTexture() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(S, S);
+  const hash = (x, y) => {
+    let n = (x * 374761393 + y * 668265263) | 0;
+    n = (n ^ (n >> 13)) * 1274126177 | 0;
+    return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+  };
+  const smooth = (x, y, cell) => {
+    const fx = x / cell, fy = y / cell;
+    const x0 = Math.floor(fx), y0 = Math.floor(fy);
+    const tx = fx - x0, ty = fy - y0;
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const a = hash((x0 + S) % S, (y0 + S) % S);
+    const b = hash((x0 + 1 + S) % S, (y0 + S) % S);
+    const d = hash((x0 + S) % S, (y0 + 1 + S) % S);
+    const e = hash((x0 + 1 + S) % S, (y0 + 1 + S) % S);
+    return (a * (1 - sx) + b * sx) * (1 - sy) + (d * (1 - sx) + e * sx) * sy;
+  };
+  const height = (x, y) => smooth(x, y, 8) * 0.55 + smooth(x, y, 32) * 0.45;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const dx = height((x + 1) % S, y) - height((x + S - 1) % S, y);
+      const dy = height(x, (y + 1) % S) - height(x, (y + S - 1) % S);
+      const nx = -dx * 1.6, ny = -dy * 1.6, nz = 1;
+      const len = Math.hypot(nx, ny, nz);
+      const i = (y * S + x) * 4;
+      img.data[i]     = Math.round((nx / len * 0.5 + 0.5) * 255);
+      img.data[i + 1] = Math.round((ny / len * 0.5 + 0.5) * 255);
+      img.data[i + 2] = Math.round((nz / len * 0.5 + 0.5) * 255);
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(6, 6);
+  return t;
+}
+const microNormal = makeMicroNormalTexture();
+
+// GLB 里 235 个材质本来就带 roughness/metalness，不整片覆盖。
+// 这里只分开反射强度，并给带贴图的表面加一层很弱的法线起伏。
+function tuneMaterial(m) {
+  if (!m || !m.isMeshStandardMaterial) return;
+  const n = m.name || '';
+  if (m.metalness >= 0.5) m.envMapIntensity = 1.25;
+  else if (m.roughness <= 0.2) m.envMapIntensity = 1.05;
+  else if (m.transparent) m.envMapIntensity = 0.55;
+  else m.envMapIntensity = 0.75;
+  if (m.map && /木|布|地|墙|洞洞|展示板|书法|画|塑|石|纸|铝|钢/.test(n)) {
+    m.normalMap = microNormal;
+    m.normalScale = new THREE.Vector2(0.07, 0.07);   // 0.14 有磨砂感，压一半
+  }
+  // 让发光标志/屏幕的 HDR 亮度过 1，Bloom 阈值 1.0 才只会抓到它们，白墙不吃光晕
+  if (m.emissiveMap || (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.45)) {
+    m.emissiveIntensity = Math.max(m.emissiveIntensity || 1, 1.7);
+  }
+  m.needsUpdate = true;
+}
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.05, 600);
+camera.position.set(...OVERVIEW.pos);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.075;
+controls.minDistance = 0.4;
+controls.maxDistance = 220;
+controls.maxPolarAngle = Math.PI * 0.52;
+controls.target.set(...OVERVIEW.target);
+
+// 后处理：RenderPass → GTAO → OutputPass。
+// OutputPass 必须留着，否则 AgX 色调映射和 sRGB 输出会丢，整幅画面发灰。
+// 像素比压到 1.5：46 万三角面 + 全屏 AO 在高分屏上太吃 GPU。
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+composer.addPass(new RenderPass(scene, camera));
+const gtaoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight, undefined, {
+  radius: 0.35,          // 世界单位，家具夹缝尺度
+  distanceExponent: 1.5,
+  thickness: 0.25,       // 压薄，避免 AO 穿过 0.2 m 的墙
+  scale: 1.0,
+  samples: 20,
+  screenSpaceRadius: false
+}, { radius: 6, samples: 12, rings: 2 });
+gtaoPass.blendIntensity = 0.45;   // 采样提高后适当压强度，避免噪点变成大片脏影
+gtaoPass.output = GTAOPass.OUTPUT.Default;
+// AO 的法线/深度缓冲里不要出现接触阴影贴片和天空背景，
+// 否则贴片会被当成实体、天空会被当成远处法线。只在 GTAO 这一遍临时藏掉。
+const gtaoRender = gtaoPass.render.bind(gtaoPass);
+gtaoPass.render = function (r, writeBuffer, readBuffer, deltaTime, maskActive) {
+  const cg = contactGroup.visible;
+  const bg = scene.background;
+  contactGroup.visible = false;
+  scene.background = null;
+  try {
+    gtaoRender(r, writeBuffer, readBuffer, deltaTime, maskActive);
+  } finally {
+    contactGroup.visible = cg;
+    scene.background = bg;
+  }
+};
+composer.addPass(gtaoPass);
+// 发光标志/屏幕的轻微辉光。阈值 1.0：只让 HDR 过亮的发光材质溢光，白墙不吃光晕。
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.35, 1.0);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+// 光照：天光 + 主方向光（投影）+ 补光 + 环境反射 + 室内灯具
+// 环境贴图接管了大部分天光，半球光相应压低，避免整体发灰
+const hemi = new THREE.HemisphereLight(0xffffff, 0xb9b1a5, 0.20);
+scene.add(hemi);
+// 主光加强、补光减弱：真实感来自"一个方向亮、背面暗"，不是整体变亮
+const key = new THREE.DirectionalLight(0xffffff, 1.9);
+key.position.set(28, 46, 22);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = -38; key.shadow.camera.right = 38;
+key.shadow.camera.top = 24;   key.shadow.camera.bottom = -24;
+key.shadow.camera.near = 1;   key.shadow.camera.far = 120;
+key.shadow.bias = -0.0006;
+key.shadow.normalBias = 0.035;
+scene.add(key);
+scene.add(key.target); // target 在原点（整栋楼中心附近）
+const fill = new THREE.DirectionalLight(0xdfe8ff, 0.18);
+fill.position.set(-34, 26, -26);
+scene.add(fill);
+const ambient = new THREE.AmbientLight(0xffffff, 0.02);
+scene.add(ambient);
+
+// 环境反射：用带方向的天空（不是摄影棚环境），强度提到能看见映色的程度
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromEquirectangular(makeSkyEnvTexture()).texture;
+scene.environmentIntensity = 0.40;
+
+// 室内灯具：按房间类型分档，灯位按 parts 分布，长房间补一盏。
+// 之前每房间一盏、亮度全 24，室内均匀发亮，是最像 CG 的地方。
+const localLights = [];   // {light, fixture, mat, base}
+const FIXTURE_GEO = new THREE.PlaneGeometry(1.2, 0.28);
+function lightProfile(name) {
+  if (/走廊|门斗/.test(name)) return { base: 13, color: 0xf2f7ff, reach: 15 };
+  if (/卫生间|配电室|电梯|步梯/.test(name)) return { base: 16, color: 0xfff1dc, reach: 9 };
+  if (/会议|智行|实验室|创美|技术|数据|保安/.test(name)) return { base: 21, color: 0xfff1dc, reach: 13 };
+  return { base: 19, color: 0xfff4e6, reach: 11 };
+}
+function buildLocalLights() {
+  if (localLights.length) return;
+  (roomsData || []).forEach(r => {
+    if (!r.min || !r.max) return;
+    const prof = lightProfile(r.room || '');
+    const parts = (r.parts && r.parts.length) ? r.parts : [{ min: r.min, max: r.max }];
+    parts.forEach(part => {
+      const sx = part.max[0] - part.min[0];
+      const sz = part.max[2] - part.min[2];
+      if (sx < 0.4 || sz < 0.4) return;
+      const alongX = sx >= sz;
+      const span = Math.max(sx, sz);
+      const ts = span > 12 ? [0.32, 0.68] : [0.5];   // 大空间两盏，拉开明暗
+      ts.forEach(t => {
+        const cx = alongX ? part.min[0] + sx * t : (part.min[0] + part.max[0]) / 2;
+        const cz = alongX ? (part.min[2] + part.max[2]) / 2 : part.min[2] + sz * t;
+        const light = new THREE.PointLight(prof.color, prof.base, prof.reach, 2);
+        light.position.set(cx, 4.60, cz);
+        scene.add(light);
+        const mat = new THREE.MeshBasicMaterial({
+          color: prof.color, side: THREE.DoubleSide, toneMapped: false,
+          transparent: true, opacity: 0.85
+        });
+        const fixture = new THREE.Mesh(FIXTURE_GEO, mat);
+        fixture.rotation.x = Math.PI / 2;
+        fixture.position.set(cx, 4.92, cz);
+        scene.add(fixture);
+        localLights.push({ light, fixture, mat, base: prof.base });
+      });
+    });
+  });
+  console.log('local lights:', localLights.length);
+}
+function setLocalLights(on) {
+  localLights.forEach(x => {
+    x.light.intensity = on ? x.base : 0;
+    x.fixture.visible = on;
+  });
+}
+
+let model = null;
+let materialsData = {};
+let cams = [];
+let roomsData = [];
+let activeRoom = null;
+let allMats = [];
+let allMeshes = [];
+let ceilingMeshes = [];   // 吊顶 / 灯盘 / 灯带：总览时隐藏，进房间时显示
+let clipOn = false;
+let lightingOn = true;
+
+function setCeilingVisible(on) {
+  ceilingMeshes.forEach(o => { o.visible = on; });
+}
+
+// 房间之间的通口（three.js 坐标，z = -Y）。
+// x 范围比洞口本身放宽约 0.4 m，否则会被房间边界余量 WALL_MARGIN 挡在门口。
+const PORTALS = [
+  { a: '创美一', b: '创美二', x: [-13.45, -12.35], z: [3.20, 5.20], mid: -12.90, axis: 'x' },
+  // 2026-11-19：入口走廊 A1~I1（北边整条 x10.5~19.3）与主走廊连通，按 z 切换
+  { a: '主走廊', b: '入口走廊', x: [10.5, 19.3], z: [0.0, 1.05], mid: 0.55, axis: 'z' }
+];
+
+// 房间内的实体障碍（three.js 坐标，z = -Y），漫游时不可穿越
+// 2026-11-19：补登 R11 全部家具/柱子（原先只有屏风，导致可穿过家具）
+// 两张工作台之间 0.5 m 过道，pad 调小到 0.10 让人能走过去（其余用默认 BODY_R=0.28）
+const OBSTACLES = [
+  { name: 'R11 屏风', min: [-7.40, 2.138], max: [-5.65, 2.262] },
+  { name: '工作柜_R11_A3A8', min: [-7.40, 2.70], max: [-6.78, 8.70] },
+  { name: '工作柜_R11_B9I9', min: [-6.40, 9.08], max: [1.60, 9.70] },
+  { name: '工作柜_R11_R2R8', min: [9.48, 1.70], max: [10.10, 8.70] },
+  { name: '电脑桌_R11_M9', min: [4.62, 8.72], max: [5.58, 9.68] },
+  { name: '工作台_R11_M5', min: [5.30, 4.90], max: [7.30, 5.90], pad: 0.10 },
+  { name: '工作台_R11_P5', min: [5.30, 3.40], max: [7.30, 4.40], pad: 0.10 },
+  { name: '工作台_R11_J4I4', min: [0.60, 3.70], max: [2.60, 4.70] },
+  { name: '工作台_R11_J6I6', min: [0.60, 5.70], max: [2.60, 6.70] },
+  { name: '激光切割机_R11_O8O9', min: [6.20, 8.23], max: [8.00, 9.15] },
+  { name: '冷水机_R11_P8P9', min: [8.20, 8.25], max: [8.75, 9.15] },
+  { name: '立柱_R11_西南', min: [5.50, 6.60], max: [5.70, 6.80] },
+  { name: '立柱_R11_东南', min: [8.10, 6.60], max: [8.30, 6.80] },
+  { name: '立柱_R11_西北', min: [5.50, 3.10], max: [5.70, 3.30] },
+  { name: '立柱_R11_东北', min: [8.10, 3.10], max: [8.30, 3.30] },
+  { name: '移动显示屏_R11_K7J8', min: [2.29, 6.87], max: [2.91, 8.53] },
+  { name: '危化品柜_R11_L1', min: [3.80, 0.71], max: [4.40, 1.33] },
+  // 2026-11-19：R01 东北角小房间（V1~V4，3.2×4.0 m），两扇门朝西
+  { name: 'R01 小房间西墙', min: [-3.90, -9.70], max: [-3.70, -5.50] },
+  { name: 'R01 小房间南墙', min: [-3.72, -5.70], max: [-2.20, -5.50] },
+  // 2026-11-19：R01 V5V6 两张工作桌（贴东墙）+ V5 东墙电箱
+  { name: '工作桌_R01_V5V6', min: [-2.840, -5.460], max: [-2.240, -3.460] },
+  { name: '电箱_R01_V5', min: [-2.344, -5.460], max: [-2.200, -4.940] },
+  // 2026-11-19：R01 黄色地面东半区两个机器车训练场（道路西、山地东）
+  { name: '场地_R01_道路训练场', min: [-12.300, -7.600], max: [-9.500, -4.800] },
+  { name: '场地_R01_山地训练场', min: [-8.500, -7.600], max: [-5.700, -4.800] },
+  // 2026-11-20：会议室南墙大屏背景（门侧留 0.72m、东侧留 0.70m，x12.40~19.40，凸出约 0.12m）
+  { name: '屏墙_R05_背景', min: [12.40, -2.83], max: [19.40, -2.72], pad: 0.10 },
+  // 2026-11-20：会议室东墙软包（贯穿整面东墙，内表面 x20.10，凸出 0.05m）
+  { name: '墙体_R05_东墙软包', min: [20.05, -11.68], max: [20.10, -2.72], pad: 0.10 },
+  // 2026-11-20：会议室培训椅 5行10列（东西各减一列、南侧减一行，中间过道留空可通行）
+  { name: '椅子_R05_左组', min: [9.69, -9.37], max: [13.28, -5.52], pad: 0.05 },
+  { name: '椅子_R05_右组', min: [14.82, -9.37], max: [18.41, -5.52], pad: 0.05 },
+  // 2026-11-20：会议室北墙中间实墙（x13.45~14.65，凸出 0.06m）
+  { name: '墙体_R05_北墙中段', min: [13.45, -11.79], max: [14.65, -11.74], pad: 0.10 },
+  // 2026-11-20：慧眼数据舱 R06 控制台（西移 1.3 m 后 x22.13~23.00，离大屏 1.35 m）
+  { name: '控制台_R06', min: [22.05, -9.20], max: [23.10, -3.20], pad: 0.10 },
+  // 2026-11-20：慧眼数据舱台前 4 把椅子（转 180° 朝东后 x21.23~21.71）
+  { name: '椅子_R06', min: [21.20, -8.25], max: [21.78, -4.15], pad: 0.05 },
+  // 2026-11-23：R04 卫生间门右侧挑出走廊的「洗手间」发光灯箱
+  { name: '标志_R04_洗手间灯箱', min: [6.355, -2.38], max: [6.405, -2.10], pad: 0.10 }
+];
+// 只在二层生效：平台西缘玻璃围栏。z 1.70 是楼梯口，所以从 1.70 起挡
+const OBSTACLES_UPPER = [
+  { name: 'R11 平台西缘围栏', min: [3.55, 1.70], max: [3.70, 9.75], pad: 0.05 }
+];
+const BODY_R = 0.28;
+
+function hitBox(o, x, z) {
+  const p = (o.pad === undefined) ? BODY_R : o.pad;
+  return x > o.min[0] - p && x < o.max[0] + p &&
+         z > o.min[1] - p && z < o.max[1] + p;
+}
+
+function blocked(x, z) {
+  for (const o of OBSTACLES) if (hitBox(o, x, z)) return true;
+  if (isUpper()) for (const o of OBSTACLES_UPPER) if (hitBox(o, x, z)) return true;
+  return false;
+}
+// 剖面高度：略高于二层平台面层（2.40），否则剖面会把平台顶面一起裁掉，看着像"二层地面透视"
+const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.42);
+
+function setClip(on) {
+  clipOn = on;
+  gtaoPass.enabled = lightingOn && !on;
+  allMats.forEach(m => {
+    m.clippingPlanes = on ? [clipPlane] : null;
+    m.needsUpdate = true;
+  });
+}
+let currentMode = 'after';
+
+const chipRow = document.getElementById('rooms');
+const meta = document.getElementById('meta');
+const loading = document.getElementById('loading');
+const errBox = document.getElementById('err');
+
+Promise.all([
+  fetch('cams.json?v=' + Date.now()).then(r => r.json()),
+  fetch('materials.json?v=' + Date.now()).then(r => r.json()),
+  fetch('rooms.json?v=' + Date.now()).then(r => r.json())
+]).then(([c, m, rm]) => {
+  cams = c.filter(x => x.name.includes('装修'));
+  materialsData = m || {};
+  roomsData = rm || [];
+  buildChips();
+  buildLocalLights();
+  loadModel();
+  if (new URLSearchParams(location.search).get('view') === 'top') {
+    camera.position.set(...TOPVIEW.pos);
+    controls.target.set(...TOPVIEW.target);
+    document.querySelectorAll('.chip').forEach((x, i) => x.classList.toggle('active', i === 1));
+  }
+  // 调试机位：?eye=x,y,z&look=x,y,z（不进房间，自由观察）
+  const q = new URLSearchParams(location.search);
+  const eye = (q.get('eye') || '').split(',').map(Number);
+  const look = (q.get('look') || '').split(',').map(Number);
+  if (eye.length === 3 && eye.every(Number.isFinite)) {
+    camera.position.set(eye[0], eye[1], eye[2]);
+    if (look.length === 3 && look.every(Number.isFinite)) {
+      controls.target.set(look[0], look[1], look[2]);
+      controls.update();
+    }
+  }
+}).catch(e => {
+  errBox.textContent = '读取配置失败：' + e.message;
+});
+
+function cleanName(n) {
+  return n.replace(/^相机_/, '').replace(/^装修_/, '').replace(/\.\d{3}$/, '');
+}
+
+function buildChips() {
+  const items = [
+    { name: '总览', preset: OVERVIEW, room: null },
+    { name: '顶视', preset: TOPVIEW, room: null },
+    { name: '大门', preset: GATEVIEW, room: null }
+  ].concat(
+    cams.map(c => ({
+      name: cleanName(c.name),
+      preset: c,
+      room: roomsData.find(r => r.camera === c.name) || null
+    }))
+  );
+  items.forEach(it => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (it.name === '总览' ? ' active' : '');
+    b.textContent = it.name;
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      if (it.room) {
+        enterRoom(it.room, it.preset);
+      } else {
+        exitRoom();
+        flyTo(it.preset.pos, it.preset.target);
+      }
+    });
+    chipRow.appendChild(b);
+  });
+}
+
+// 家具底部接触阴影：不增加实时投影灯，靠一层软阴影贴片把家具"压"在地面/平台上。
+const contactGroup = new THREE.Group();
+scene.add(contactGroup);
+
+function makeContactShadowTexture() {
+  const S = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  g.addColorStop(0.00, 'rgba(0,0,0,0.62)');
+  g.addColorStop(0.35, 'rgba(0,0,0,0.40)');
+  g.addColorStop(0.70, 'rgba(0,0,0,0.12)');
+  g.addColorStop(1.00, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function buildContactShadows() {
+  const mat = new THREE.MeshBasicMaterial({
+    map: makeContactShadowTexture(), transparent: true, opacity: 0.85,
+    depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  });
+  allMats.push(mat);   // 剖面裁剪也要裁到阴影贴片
+  const PREFIX = /^(工作台|工作柜|工作桌|电脑桌|小方桌|办公桌|示教平台|展板|展台|货架|书柜|危化品柜|椅子|凳子|沙发|飞机|控制台|移动显示屏|显示屏|冷水机|激光切割机|电箱|机器|储物柜)/;
+  const EXCLUDE = /平台_R11|围栏|钢格|场地/;
+  const GEO = new THREE.PlaneGeometry(1, 1);
+  let count = 0;
+  model.traverse(o => {
+    if (o.isMesh || !PREFIX.test(o.name) || EXCLUDE.test(o.name)) return;
+    const box = new THREE.Box3().setFromObject(o);
+    if (box.isEmpty()) return;
+    // 只给落在一层地面或二层平台上的家具加阴影，挂墙物件会浮空
+    const floor = box.min.y;
+    if (floor > 0.15 && !(floor > 2.30 && floor < 2.60)) return;
+    const s = box.getSize(new THREE.Vector3());
+    if (s.x < 0.22 || s.z < 0.22 || s.x > 9 || s.z > 9) return;
+    const m = new THREE.Mesh(GEO, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set((box.min.x + box.max.x) / 2, floor + 0.008, (box.min.z + box.max.z) / 2);
+    m.scale.set(s.x * 1.25, s.z * 1.25, 1);
+    contactGroup.add(m);
+    count++;
+  });
+  console.log('contact shadows:', count);
+}
+
+function loadModel() {
+  // 斜看墙面（走廊那种长贴图）时三线性 mipmap 会选到过粗的一级，字糊成色块。
+  // 各向异性过滤让采样沿斜向拉长，近处/远处都清楚；取硬件上限即可。
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  new GLTFLoader().load('scene.glb?v=' + Date.now(), gltf => {
+    model = gltf.scene;
+    const uniq = new Set();
+    allMeshes = [];
+    model.traverse(o => {
+      if (o.isMesh) {
+        // 智行实验室小房间地面原本只比 R01 地板高 5mm，总览远距离深度缓冲分不开会 z-fighting 闪烁。
+        // 网页层抬高 3cm + 深度偏移，不动模型也不用重导 GLB。
+        if (o.name.includes('地面_R01_小房间')) o.position.y += 0.03;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        const transparent = mats.some(m => m.transparent || (m.opacity !== undefined && m.opacity < 1));
+        // 玻璃、灯片、发光标志不投影；其余实体投影/接收阴影
+        o.castShadow = lightingOn && !transparent;
+        o.receiveShadow = lightingOn;
+        mats.forEach(m => {
+          m.side = THREE.DoubleSide;
+          if (m.name === '装_地面_小房间') {
+            m.polygonOffset = true;
+            m.polygonOffsetFactor = -1;
+            m.polygonOffsetUnits = -2;
+          }
+          for (const key of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap']) {
+            const t = m[key];
+            if (t && t.isTexture && t.anisotropy !== maxAniso) {
+              t.anisotropy = maxAniso;
+              t.needsUpdate = true;
+            }
+          }
+          tuneMaterial(m);
+          uniq.add(m);
+        });
+        allMeshes.push(o);
+      }
+    });
+    allMats = [...uniq];
+    setupDoors();   // 玻璃门绕合页旋转的枢轴
+    // 吊顶/灯盘/灯带单独收集，按视角显隐
+    ceilingMeshes = [];
+    model.traverse(o => {
+      if (o.isMesh && /^(吊顶|灯盘|灯带)_R/.test(o.name)) ceilingMeshes.push(o);
+    });
+    setCeilingVisible(false);   // 初始总览：隐藏
+    // 灯片材质也纳入剖面裁剪，避免剖切时灯片悬在切口上方
+    localLights.forEach(x => { if (!allMats.includes(x.mat)) allMats.push(x.mat); });
+    scene.add(model);
+    buildContactShadows();
+    applyMode(currentMode);
+    if (new URLSearchParams(location.search).get('clip') === '1') {
+      document.querySelectorAll('#clip button').forEach(b => b.classList.toggle('active', b.dataset.clip === 'on'));
+      setClip(true);
+    }
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    meta.textContent = `${model.children.length} 个对象 · ${size.x.toFixed(0)} × ${size.z.toFixed(0)} m`;
+    loading.classList.add('hide');
+  }, undefined, err => {
+    errBox.textContent = '模型加载失败：' + (err && err.message ? err.message : err);
+  });
+}
+
+function applyMode(mode) {
+  if (!model) return;
+  currentMode = mode;
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const mat of mats) {
+      const rec = materialsData[mat.name];
+      if (!rec) continue;
+      const c = mode === 'before' ? rec.before : rec.after;
+      mat.color.setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace);
+      mat.needsUpdate = true;
+    }
+  });
+}
+
+// 光影 / 平光 切换
+function setLighting(on) {
+  lightingOn = on;
+  renderer.shadowMap.enabled = on;
+  key.castShadow = on;
+  hemi.intensity = on ? 0.45 : 0.75;
+  key.intensity = on ? 1.2 : 1.7;
+  fill.intensity = on ? 0.30 : 0.45;
+  ambient.intensity = on ? 0.05 : 0.12;
+  scene.environmentIntensity = on ? 0.18 : 0.32;
+  setLocalLights(on);
+  contactGroup.visible = on;
+  gtaoPass.enabled = on && !clipOn;   // 剖面裁剪时法线缓冲仍是整栋楼，关掉 AO 避免错影
+  bloomPass.enabled = on;             // 平光模式不发光晕
+  allMeshes.forEach(o => {
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const transparent = mats.some(m => m.transparent || (m.opacity !== undefined && m.opacity < 1));
+    o.castShadow = on && !transparent;
+    o.receiveShadow = on;
+  });
+  allMats.forEach(m => { m.needsUpdate = true; });
+}
+document.querySelectorAll('#light button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#light button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    setLighting(btn.dataset.light === 'on');
+  });
+});
+
+document.querySelectorAll('#clip button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#clip button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    setClip(btn.dataset.clip === 'on');
+  });
+});
+
+document.querySelectorAll('#mode button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#mode button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyMode(btn.dataset.mode);
+  });
+});
+
+// 房间内限制相机，避免穿墙
+const clampNum = (v, a, b) => Math.min(Math.max(v, a), b);
+function clampToRoom() {
+  if (!activeRoom) return;
+  const r = activeRoom;
+  const mx = Math.min(0.35, (r.max[0] - r.min[0]) * 0.2);
+  const mz = Math.min(0.35, (r.max[2] - r.min[2]) * 0.2);
+  const my = 0.15;
+  const p = camera.position, t = controls.target;
+  p.x = clampNum(p.x, r.min[0] + mx, r.max[0] - mx);
+  p.y = clampNum(p.y, r.min[1] + my, r.max[1] - my);
+  p.z = clampNum(p.z, r.min[2] + mz, r.max[2] - mz);
+  t.x = clampNum(t.x, r.min[0] + mx, r.max[0] - mx);
+  t.y = clampNum(t.y, r.min[1] + my, r.max[1] - my);
+  t.z = clampNum(t.z, r.min[2] + mz, r.max[2] - mz);
+}
+
+// 室内第一人称
+let fpYaw = 0, fpPitch = 0, dragging = false, lastX = 0, lastY = 0, moved = 0, lastFrame = performance.now();
+// 走路起伏：相位与振幅，只在渲染那一帧施加，不影响碰撞和高度判定
+let bobPhase = 0, bobAmp = 0;
+const keys = new Set();
+const EYE = 1.62;
+
+// ===== 二层：楼梯 + 平台 =====
+// 楼梯 G→K：12 级，单级 rise 0.1846 / run 0.3846，顶踏面 2.2154，到平台再抬一级到 2.40
+const STAIR = { x0: -1.40, x1: 3.60, z0: 0.695, z1: 1.700, run: 0.3846, rise: 0.1846, n: 12 };
+const PLAT = { x0: 3.60, x1: 10.20, z0: 0.700, z1: 9.700, y: 2.40 };
+const UPPER_MIN = 1.20;   // 脚下高于 1.2 m 即算站在二层
+
+const inStair = (x, z) => x >= STAIR.x0 && x <= STAIR.x1 && z >= STAIR.z0 && z <= STAIR.z1;
+const inPlatform = (x, z) => x >= PLAT.x0 && x <= PLAT.x1 && z >= PLAT.z0 && z <= PLAT.z1;
+
+function stairHeight(x) {
+  const k = Math.min(STAIR.n, Math.max(1, Math.floor((x - STAIR.x0) / STAIR.run) + 1));
+  return k * STAIR.rise;
+}
+
+// foot = 当前脚下高度；平台上下两层并存，取与 foot 最接近的那一层
+function groundY(x, z, foot) {
+  if (inStair(x, z)) return stairHeight(x);
+  if (inPlatform(x, z)) {
+    if (foot === undefined) return PLAT.y;
+    return Math.abs(foot - PLAT.y) <= Math.abs(foot) ? PLAT.y : 0;
+  }
+  return 0;
+}
+
+const footNow = () => camera.position.y - EYE;
+const isUpper = () => footNow() > UPPER_MIN;
+function levelGround() { return isUpper() ? PLAT.y : 0; }
+
+function syncCameraHeight() {
+  if (!activeRoom) return;
+  camera.position.y = groundY(camera.position.x, camera.position.z, footNow()) + EYE;
+}
+
+const hintText = document.getElementById('hintText');
+const ORBIT_HINT = '左键拖拽旋转 · 滚轮缩放 · 右键平移 · 双击回到总览';
+const ROOM_HINT = '拖动看四周 · W/A/S/D 走动 · Shift 加速 · 滚轮前后 · 双击回总览';
+
+// 房间边界：L 形房间按分块分别判定，避免顺着外框走进邻室
+const WALL_MARGIN = 0.32;
+
+function roomParts(room) {
+  return (room.parts && room.parts.length) ? room.parts : [{ name: '主区', min: room.min, max: room.max }];
+}
+
+function insidePart(parts, part, x, z) {
+  if (x < part.min[0] || x > part.max[0] || z < part.min[2] || z > part.max[2]) return false;
+  const mx = Math.min(WALL_MARGIN, (part.max[0] - part.min[0]) * 0.2);
+  const mz = Math.min(WALL_MARGIN, (part.max[2] - part.min[2]) * 0.2);
+  let needL = mx, needR = mx, needN = mz, needS = mz;
+  for (const q of parts) {
+    if (q === part) continue;
+    const ovZ0 = Math.max(part.min[2], q.min[2]);
+    const ovZ1 = Math.min(part.max[2], q.max[2]);
+    if (ovZ1 - ovZ0 > 0.5 && z >= ovZ0 && z <= ovZ1) {
+      if (Math.abs(part.max[0] - q.min[0]) < 0.02) needR = 0;
+      if (Math.abs(part.min[0] - q.max[0]) < 0.02) needL = 0;
+    }
+    const ovX0 = Math.max(part.min[0], q.min[0]);
+    const ovX1 = Math.min(part.max[0], q.max[0]);
+    if (ovX1 - ovX0 > 0.5 && x >= ovX0 && x <= ovX1) {
+      if (Math.abs(part.max[2] - q.min[2]) < 0.02) needS = 0;
+      if (Math.abs(part.min[2] - q.max[2]) < 0.02) needN = 0;
+    }
+  }
+  return x >= part.min[0] + needL && x <= part.max[0] - needR &&
+         z >= part.min[2] + needN && z <= part.max[2] - needS;
+}
+
+function findPortal(x, z) {
+  for (const p of PORTALS) {
+    if (x >= p.x[0] && x <= p.x[1] && z >= p.z[0] && z <= p.z[1]) return p;
+  }
+  return null;
+}
+
+function insideRoom(x, z) {
+  if (!activeRoom) return true;
+  if (blocked(x, z)) return false;
+  const ps = roomParts(activeRoom);
+  for (const p of ps) {
+    if (insidePart(ps, p, x, z)) return true;
+  }
+  const portal = findPortal(x, z);
+  if (portal && (portal.a === activeRoom.room || portal.b === activeRoom.room)) return true;
+  return false;
+}
+
+// 穿过通口中线时把当前房间切到对面
+function checkPortalCross() {
+  if (!activeRoom) return;
+  const p = camera.position;
+  const portal = findPortal(p.x, p.z);
+  if (!portal) return;
+  // 东西相邻的通口按 x 判断（创美一↔二），南北相邻的按 z 判断（主走廊↔入口走廊）
+  const v = (portal.axis === 'z') ? p.z : p.x;
+  const target = v >= portal.mid ? portal.b : portal.a;
+  if (target === activeRoom.room) return;
+  const r = roomsData.find(x => x.room === target);
+  if (!r) return;
+  activeRoom = r;
+}
+
+// 移动时逐轴试探，可沿墙滑动，但不会穿墙进邻室
+function tryMove(dx, dz) {
+  const p = camera.position;
+  if (insideRoom(p.x + dx, p.z + dz)) { p.x += dx; p.z += dz; return; }
+  if (insideRoom(p.x + dx, p.z)) { p.x += dx; return; }
+  if (insideRoom(p.x, p.z + dz)) { p.z += dz; }
+}
+
+// 把相机拉回房间内（进房或位置非法时用）
+function clampPos() {
+  if (!activeRoom) return;
+  const r = activeRoom;
+  camera.position.y = groundY(camera.position.x, camera.position.z, footNow()) + EYE;
+  if (insideRoom(camera.position.x, camera.position.z)) return;
+  const parts = roomParts(r);
+  let best = null, bestD = Infinity;
+  for (const p of parts) {
+    const mx = Math.min(WALL_MARGIN, (p.max[0] - p.min[0]) * 0.2);
+    const mz = Math.min(WALL_MARGIN, (p.max[2] - p.min[2]) * 0.2);
+    const cx = clampNum(camera.position.x, p.min[0] + mx, p.max[0] - mx);
+    const cz = clampNum(camera.position.z, p.min[2] + mz, p.max[2] - mz);
+    const d = (cx - camera.position.x) ** 2 + (cz - camera.position.z) ** 2;
+    if (d < bestD) { bestD = d; best = [cx, cz]; }
+  }
+  if (best) { camera.position.x = best[0]; camera.position.z = best[1]; }
+}
+
+// ===== 可开合玻璃门 =====
+// 入口区域那扇（R12 南墙大门玻璃）和技术中心出来左手边那扇（R01_C7）保持常闭；
+// 其余玻璃门点一下开约 80°，再点关上。只改变视觉，不动碰撞。
+const OPEN_DOORS = new Set([
+  '门_R08_玻璃门', '门_R09_创美一玻璃门', '门_R10_创美二玻璃门',
+  '门_R11_玻璃门_A', '门_R11_玻璃门_B', '门_R06_玻璃门', '门_R01_玻璃门_U7'
+]);
+const doors = [];
+const doorTargets = [];
+const doorByMesh = new Map();
+let doorRaycaster = null, doorNdc = null;
+
+function setupDoors() {
+  model.updateMatrixWorld(true);
+  const toOpen = [];
+  model.traverse(o => { if (o.isGroup && OPEN_DOORS.has(o.name)) toOpen.push(o); });
+  for (const o of toOpen) {
+    const box = new THREE.Box3().setFromObject(o);
+    const hx = box.min.x;                          // 合页取门的最西端
+    const hz = (box.min.z + box.max.z) / 2;
+    const dir = hz > 0 ? -1 : 1;                    // 南侧门朝 +z 开、北侧门朝 -z 开
+    const parent = o.parent;
+    parent.updateWorldMatrix(true, false);
+    const hp = parent.worldToLocal(new THREE.Vector3(hx, 0, hz));
+    const pivot = new THREE.Group();
+    pivot.position.copy(hp);
+    parent.add(pivot);
+    pivot.updateWorldMatrix(true, false);
+    pivot.attach(o);                                // attach 保持门的世界位置不变
+    const rec = { pivot, open: false, target: 0, dir };
+    doors.push(rec);
+    o.traverse(c => { if (c.isMesh) { doorTargets.push(c); doorByMesh.set(c, rec); } });
+  }
+  doorRaycaster = new THREE.Raycaster();
+  doorNdc = new THREE.Vector2();
+}
+
+function tryDoorClick(e) {
+  if (!doorRaycaster || !doorTargets.length) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  doorNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  doorNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  doorRaycaster.setFromCamera(doorNdc, camera);
+  const hits = doorRaycaster.intersectObjects(doorTargets, false);
+  if (!hits.length) return;
+  const rec = doorByMesh.get(hits[0].object);
+  if (!rec) return;
+  rec.open = !rec.open;
+  rec.target = rec.open ? rec.dir * 1.40 : 0;       // 1.40 rad ≈ 80°
+}
+
+function updateDoors() {
+  for (const d of doors) {
+    const diff = d.target - d.pivot.rotation.y;
+    if (Math.abs(diff) > 0.001) d.pivot.rotation.y += diff * 0.18;
+    else d.pivot.rotation.y = d.target;
+  }
+}
+
+function enterRoom(room, preset) {
+  activeRoom = room;
+  anim = null;
+  dragging = false;
+  keys.clear();
+  controls.enabled = false;
+  camera.rotation.order = 'YXZ';
+  camera.position.set(preset.pos[0], groundY(preset.pos[0], preset.pos[2]) + EYE, preset.pos[2]);
+  const d = new THREE.Vector3(preset.target[0], preset.target[1], preset.target[2])
+    .sub(camera.position).normalize();
+  fpPitch = Math.asin(clampNum(d.y, -1, 1));
+  fpYaw = Math.atan2(-d.x, -d.z);
+  camera.rotation.set(fpPitch, fpYaw, 0);
+  clampPos();
+  setCeilingVisible(true);   // 进房间：显示吊顶
+  lastFrame = performance.now();
+  hintText.textContent = ROOM_HINT;
+}
+
+function exitRoom() {
+  if (!activeRoom) return;
+  activeRoom = null;
+  dragging = false;
+  keys.clear();
+  controls.enabled = true;
+  setCeilingVisible(false);   // 回总览：隐藏吊顶
+  controls.target.set(camera.position.x, 1.5, camera.position.z);
+  hintText.textContent = ORBIT_HINT;
+}
+
+// 机位飞行
+let anim = null;
+function flyTo(pos, target, dur = 900) {
+  anim = {
+    p0: camera.position.clone(),
+    p1: new THREE.Vector3(...pos),
+    t0: controls.target.clone(),
+    t1: new THREE.Vector3(...target),
+    start: performance.now(),
+    dur
+  };
+}
+renderer.domElement.addEventListener('pointerdown', e => {
+  anim = null;
+  moved = 0;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  if (!activeRoom) return;
+  dragging = true;
+  if (renderer.domElement.setPointerCapture) {
+    renderer.domElement.setPointerCapture(e.pointerId);
+  }
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!dragging || !activeRoom) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  moved += Math.abs(dx) + Math.abs(dy);
+  fpYaw -= dx * 0.0026;
+  fpPitch = clampNum(fpPitch - dy * 0.0026, -1.48, 1.48);
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  dragging = false;
+  if (moved < 6) tryDoorClick(e);
+  if (renderer.domElement.hasPointerCapture && renderer.domElement.hasPointerCapture(e.pointerId)) {
+    renderer.domElement.releasePointerCapture(e.pointerId);
+  }
+});
+renderer.domElement.addEventListener('wheel', e => {
+  if (!activeRoom) return;
+  e.preventDefault();
+  const fwd = new THREE.Vector3(-Math.sin(fpYaw), 0, -Math.cos(fpYaw));
+  const step = -e.deltaY * 0.0022;
+  tryMove(fwd.x * step, fwd.z * step);
+  checkPortalCross();
+  syncCameraHeight();
+}, { passive: false });
+window.addEventListener('keydown', e => {
+  if (!activeRoom) return;
+  if (['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'].includes(e.code)) {
+    e.preventDefault();
+    keys.add(e.code);
+  }
+});
+window.addEventListener('keyup', e => keys.delete(e.code));
+
+renderer.domElement.addEventListener('dblclick', () => {
+  document.querySelectorAll('.chip').forEach((x, i) => x.classList.toggle('active', i === 0));
+  exitRoom();
+  flyTo(OVERVIEW.pos, OVERVIEW.target);
+});
+
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (anim) {
+    const k = Math.min((now - anim.start) / anim.dur, 1);
+    const e = ease(k);
+    camera.position.lerpVectors(anim.p0, anim.p1, e);
+    controls.target.lerpVectors(anim.t0, anim.t1, e);
+    if (k >= 1) anim = null;
+  }
+  if (!activeRoom) controls.update();
+  if (activeRoom) {
+    const dt = Math.min((now - lastFrame) / 1000, 0.05);
+    lastFrame = now;
+    const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 4.2 : 2.1) * dt;
+    const fwd = new THREE.Vector3(-Math.sin(fpYaw), 0, -Math.cos(fpYaw));
+    const right = new THREE.Vector3(Math.cos(fpYaw), 0, -Math.sin(fpYaw));
+    const mv = new THREE.Vector3();
+    if (keys.has('KeyW') || keys.has('ArrowUp')) mv.add(fwd);
+    if (keys.has('KeyS') || keys.has('ArrowDown')) mv.sub(fwd);
+    if (keys.has('KeyD') || keys.has('ArrowRight')) mv.add(right);
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) mv.sub(right);
+    if (mv.lengthSq() > 0) {
+      mv.normalize().multiplyScalar(speed);
+      tryMove(mv.x, mv.z);
+      checkPortalCross();
+      syncCameraHeight();
+        }
+    // 人在真实走动时视线一直在轻微起伏；画面绝对平稳反而像在看视频
+    const moving = mv.lengthSq() > 0;
+    const runK = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 1.3 : 1.0;
+    bobAmp += ((moving ? 1 : 0) - bobAmp) * Math.min(1, dt * 5);
+    if (moving) bobPhase += dt * 10.5 * runK;
+    camera.rotation.set(fpPitch, fpYaw, 0);
+  }
+  // 起伏只在渲染这一帧临时加上，不写回相机真实高度
+  let bobLift = 0;
+  if (activeRoom && bobAmp > 0.002) {
+    bobLift = Math.sin(bobPhase) * 0.013 * bobAmp;
+    camera.position.y += bobLift;
+  }
+  updateDoors();
+  composer.render();
+  if (bobLift) camera.position.y -= bobLift;
+}
+requestAnimationFrame(loop);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
