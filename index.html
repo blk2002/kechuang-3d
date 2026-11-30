@@ -276,7 +276,6 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
@@ -470,39 +469,16 @@ controls.maxDistance = 220;
 controls.maxPolarAngle = Math.PI * 0.52;
 controls.target.set(...OVERVIEW.target);
 
-// 后处理：RenderPass → GTAO → OutputPass。
+// 后处理：RenderPass → Bloom → OutputPass。
 // OutputPass 必须留着，否则 AgX 色调映射和 sRGB 输出会丢，整幅画面发灰。
-// 像素比压到 1.5：46 万三角面 + 全屏 AO 在高分屏上太吃 GPU。
+// 2026-11-30 移除 GTAO：玻璃门 / 玻璃隔断不在 AO 的深度缓冲里，
+// 走廊隔着玻璃看房间会出现家具的"透视鬼影"（一片白雾 + 描边）。
+// 接触阴影仍由 contactGroup 的贴片负责，去掉 AO 后画面更干净。
+// 像素比压到 1.5：46 万三角面在高分屏上太吃 GPU。
 const composer = new EffectComposer(renderer);
 // 与 renderer 固定同一像素比，档位切换不再动它（避免 render target 重建导致闪帧）
 composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 composer.addPass(new RenderPass(scene, camera));
-const gtaoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight, undefined, {
-  radius: 0.35,          // 世界单位，家具夹缝尺度
-  distanceExponent: 1.5,
-  thickness: 0.25,       // 压薄，避免 AO 穿过 0.2 m 的墙
-  scale: 1.0,
-  samples: 8,
-  screenSpaceRadius: false
-}, { radius: 6, samples: 8, rings: 2 });
-gtaoPass.blendIntensity = 0.45;   // 采样从 20 降到 8，强度不变，靠静态渲染把帧补回来
-gtaoPass.output = GTAOPass.OUTPUT.Default;
-// AO 的法线/深度缓冲里不要出现接触阴影贴片和天空背景，
-// 否则贴片会被当成实体、天空会被当成远处法线。只在 GTAO 这一遍临时藏掉。
-const gtaoRender = gtaoPass.render.bind(gtaoPass);
-gtaoPass.render = function (r, writeBuffer, readBuffer, deltaTime, maskActive) {
-  const cg = contactGroup.visible;
-  const bg = scene.background;
-  contactGroup.visible = false;
-  scene.background = null;
-  try {
-    gtaoRender(r, writeBuffer, readBuffer, deltaTime, maskActive);
-  } finally {
-    contactGroup.visible = cg;
-    scene.background = bg;
-  }
-};
-composer.addPass(gtaoPass);
 // 发光标志/屏幕的轻微辉光。阈值 1.0：只让 HDR 过亮的发光材质溢光，白墙不吃光晕。
 // 辉光内部有多级降采样，用半分辨率就够，省一截全屏填充
 const bloomPass = new UnrealBloomPass(
@@ -637,7 +613,6 @@ function applyQuality() {
   setLocalLights(light && !far);
   setCeilingVisible(!!activeRoom);
   contactGroup.visible = light;
-  gtaoPass.enabled = light;
   bloomPass.enabled = light;
   invalidate();
 }
@@ -930,7 +905,8 @@ function loadModel() {
     requestShadowUpdate();   // 模型刚进场，算一次静态阴影（之后不再每帧重画）
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
-    meta.textContent = `${model.children.length} 个对象 · ${size.x.toFixed(0)} × ${size.z.toFixed(0)} m`;
+    const objCount = model.children.filter(c => !c.userData.doorPivot).length;
+    meta.textContent = `${objCount} 个对象 · ${size.x.toFixed(0)} × ${size.z.toFixed(0)} m`;
     lastQualityKey = '';   // 新材质刚进场，强制重刷一次画质档位
     try { refreshQuality(); applyQuality(); } catch (e) { console.error('画质初始化失败', e); }
     finishLoad();
@@ -1173,20 +1149,27 @@ function setupDoors() {
   const toOpen = [];
   model.traverse(o => { if (o.isGroup && OPEN_DOORS.has(o.name)) toOpen.push(o); });
   for (const o of toOpen) {
-    const box = new THREE.Box3().setFromObject(o);
-    const hx = box.min.x;                          // 合页取门的最西端
+    // 一个门节点里混了门框、玻璃门扇、彩带和工作柜脚：只有门扇该跟着合页转，
+    // 门框转起来会整块甩出墙洞（这是之前"打开方式不对"的根源）。
+    const leaves = o.children.filter(c => c.isMesh && /玻璃门|门彩带/.test((c.material && c.material.name) || ''));
+    if (!leaves.length) continue;
+    const box = new THREE.Box3();
+    leaves.forEach(c => box.expandByObject(c));     // 合页按门扇自己的包围盒定位
+    const hx = box.min.x;                           // 合页取门扇最西端
     const hz = (box.min.z + box.max.z) / 2;
-    const dir = hz > 0 ? -1 : 1;                    // 南侧门朝 +z 开、北侧门朝 -z 开
+    const dir = hz > 0 ? -1 : 1;                    // 走廊北侧门朝 +z 开进房间，南侧门朝 -z 开进房间
     const parent = o.parent;
     parent.updateWorldMatrix(true, false);
     const hp = parent.worldToLocal(new THREE.Vector3(hx, 0, hz));
     const pivot = new THREE.Group();
     pivot.position.copy(hp);
+    pivot.userData.doorPivot = true;                // 只用来转门扇，不计入 HUD 的对象数
     parent.add(pivot);
     pivot.updateWorldMatrix(true, false);
-    pivot.attach(o);                                // attach 保持门的世界位置不变
+    leaves.forEach(c => pivot.attach(c));           // attach 保持门扇的世界位置不变
     const rec = { pivot, open: false, target: 0, dir };
     doors.push(rec);
+    // 门框留在墙上，但点门框也能开合
     o.traverse(c => { if (c.isMesh) { doorTargets.push(c); doorByMesh.set(c, rec); } });
   }
   doorRaycaster = new THREE.Raycaster();
