@@ -1,15 +1,15 @@
 # 科创中心 · 装修效果查看器
 
-石光中学科创中心的交互式 3D 漫游页面。基于 three.js + WebGL，在浏览器里查看整层平面、逐个房间走查，并在「改前 / 改后」材质配色之间实时切换。
+石光中学科创中心的交互式 3D 漫游页面。基于 three.js + WebGL，在浏览器里查看整层平面、逐个房间走查。
 
 ## 页面能做什么
 
 - **总览**：整层俯视，左键拖动旋转、滚轮缩放、右键平移
-- **进房间**：点击底部房间标签，镜头飞入房间；按住鼠标拖动环视，`W/A/S/D` 走动，`Shift` 加速，滚轮前后
-- **改前 / 改后**：顶部一键切换材质配色，对比装修前后
-- **实体 / 剖切**：剖切模式可看到房间内部布置
-- **光影 / 平光**：切换是否启用实时光影
+- **进房间**：点击底部空间名，镜头缓入飞进房间；按住鼠标拖动环视，`W/A/S/D` 走动，`Shift` 加速，滚轮前后
+- **空间索引**：点右下角「全部空间」，按卡片选择房间，每张卡标注面积与净高
+- **光影 / 平光**：右上角切换是否启用实时光影
 - **开关门**：点击玻璃门可开合
+- **操作说明**：右下角「?」
 - 双击画面回到总览
 
 ## 本地运行
@@ -31,7 +31,7 @@ python -m http.server 8000
 | `scene.glb` | 3D 模型，38 张贴图已全部内嵌（约 26 MB） |
 | `cams.json` | 各房间的相机视角 |
 | `rooms.json` | 房间名称与位置 |
-| `materials.json` | 材质参数，用于「改前 / 改后」切换 |
+| `materials.json` | 材质配色表（改前配色保留，界面暂未开放切换） |
 
 ## 部署流程
 
@@ -50,15 +50,15 @@ python -m http.server 8000
 
 ### 第三步：绑定阿里云域名的子域名
 
-域名 `balikuan.bond` 已在阿里云且挂了其他项目，用子域名互不影响：
+域名 `bailukuan.bond` 已在阿里云且挂了其他项目，用子域名互不影响：
 
-1. Vercel 项目 → **Settings → Domains** → Add，填 `kechuang.balikuan.bond`（名字可换，如 `3d`、`school`）。
+1. Vercel 项目 → **Settings → Domains** → Add，填 `kechuang.bailukuan.bond`（名字可换，如 `3d`、`school`）。
 2. Vercel 会显示一条**该项目专属的 CNAME 记录**，例如 `d1d4fc829fe7bc7c.vercel-dns-017.com`——**必须以面板显示的值为准**，不能照抄别的项目。
-3. 到阿里云控制台 → 云解析 DNS → `balikuan.bond` → 添加记录：
+3. 到阿里云控制台 → 云解析 DNS → `bailukuan.bond` → 添加记录：
    - 类型：`CNAME`
    - 主机记录：`kechuang`
    - 记录值：第 2 步 Vercel 给出的 CNAME 值
-4. 等 DNS 生效后访问 `https://kechuang.balikuan.bond`。Vercel 会自动签发 SSL 证书。
+4. 等 DNS 生效后访问 `https://kechuang.bailukuan.bond`。Vercel 会自动签发 SSL 证书。
 
 > 站点在海外 Vercel 节点，不需要国内 ICP 备案；代价是国内访问速度比阿里云节点慢一些。
 
@@ -66,7 +66,7 @@ python -m http.server 8000
 
 1. 在本目录改文件（`index.html`、`cams.json`、`rooms.json`、`materials.json` 或 `scene.glb`）
 2. `git add` → `git commit -m "说明改了什么"` → `git push`
-3. 等一两分钟，Vercel 自动部署完成，打开 `https://kechuang.balikuan.bond` 就是新版
+3. 等一两分钟，Vercel 自动部署完成，打开 `https://kechuang.bailukuan.bond` 就是新版
 
 不用手动上传文件，不用登录 Vercel 点任何按钮。想确认部署状态，去 Vercel 项目的 Deployments 看，绿色勾表示成功。
 
