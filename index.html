@@ -46,13 +46,37 @@
   .hint{color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;}
   .hint kbd{font-family:inherit;color:var(--text);background:rgba(255,255,255,.08);
     border:1px solid var(--stroke);border-radius:4px;padding:1px 5px;font-size:11px;}
+  /* ===== 加载页：建筑线稿手绘动画，纯 CSS + 内联 SVG，不依赖 CDN ===== */
   #loading{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
-    flex-direction:column;gap:14px;background:var(--bg);color:var(--muted);font-size:14px;transition:opacity .4s;}
-  .spinner{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.12);
-    border-top-color:var(--brand);animation:spin .8s linear infinite;}
-  @keyframes spin{to{transform:rotate(360deg);}}
-  #loading.hide{opacity:0;pointer-events:none;}
-  #err{color:#ff8a80;max-width:520px;text-align:center;line-height:1.6;font-size:13px;}
+    background:#0e1013;color:var(--muted);transition:opacity .7s ease,visibility .7s ease;overflow:hidden;}
+  #loading::before{content:"";position:absolute;inset:0;
+    background-image:linear-gradient(rgba(15,220,120,.055) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(15,220,120,.055) 1px,transparent 1px);
+    background-size:44px 44px;
+    -webkit-mask-image:radial-gradient(ellipse 72% 72% at 50% 48%,#000 18%,transparent 100%);
+    mask-image:radial-gradient(ellipse 72% 72% at 50% 48%,#000 18%,transparent 100%);}
+  .load-card{position:relative;width:min(540px,88vw);display:flex;flex-direction:column;align-items:center;gap:16px;}
+  .load-stage-wrap{position:relative;width:340px;max-width:88vw;height:180px;}
+  .load-svg{width:100%;height:100%;overflow:visible;}
+  .load-svg path{fill:none;stroke:var(--brand);stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;
+    stroke-dasharray:2000;stroke-dashoffset:2000;
+    filter:drop-shadow(0 0 4px rgba(15,220,120,.28));}
+  @keyframes draw{to{stroke-dashoffset:0;}}
+  .scan{position:absolute;left:2%;right:2%;height:1px;top:8%;opacity:0;
+    background:linear-gradient(90deg,transparent,rgba(15,220,120,.85),transparent);
+    box-shadow:0 0 16px 2px rgba(15,220,120,.45);animation:scan 3.4s ease-in-out infinite;}
+  @keyframes scan{0%,100%{top:8%;opacity:0;}12%{opacity:1;}88%{opacity:1;}50%{top:92%;}}
+  .load-title{font-size:18px;font-weight:500;letter-spacing:8px;color:var(--text);text-indent:8px;}
+  .load-stage{font-size:12px;color:var(--muted);letter-spacing:1px;min-height:17px;}
+  .load-bar{width:100%;height:3px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden;}
+  .load-fill{height:100%;width:0%;border-radius:3px;
+    background:linear-gradient(90deg,#0FDC78,#8bf3bb);box-shadow:0 0 12px rgba(15,220,120,.65);
+    transition:width .25s ease;}
+  .load-pct{font-size:11px;color:var(--brand);font-variant-numeric:tabular-nums;letter-spacing:1px;}
+  #loading.done .load-svg{animation:flash .55s ease;}
+  @keyframes flash{45%{filter:drop-shadow(0 0 14px rgba(15,220,120,.85));}}
+  #loading.hide{opacity:0;visibility:hidden;pointer-events:none;}
+  #err{color:#ff8a80;max-width:520px;text-align:center;line-height:1.6;font-size:13px;min-height:20px;}
 </style>
 </head>
 <body>
@@ -89,10 +113,46 @@
 </div>
 
 <div id="loading">
-  <div class="spinner"></div>
-  <div>正在加载模型…</div>
-  <div id="err"></div>
+  <div class="load-card">
+    <div class="load-stage-wrap">
+      <svg class="load-svg" viewBox="0 0 340 180" aria-hidden="true">
+        <path d="M10 152 H330"/>
+        <path d="M46 152 V96 L120 72 V152"/>
+        <path d="M120 152 V52 H220 V152"/>
+        <path d="M220 152 V82 L296 100 V152"/>
+        <path d="M46 96 L120 52 L220 52 L296 82"/>
+        <path d="M120 72 L170 40 L220 72"/>
+        <path d="M170 40 V52"/>
+        <path d="M46 118 H296"/>
+        <path d="M46 136 H296"/>
+        <path d="M86 88 V152 M104 80 V152"/>
+        <path d="M142 52 V152 M164 52 V152 M186 52 V152 M208 52 V152"/>
+        <path d="M242 76 V152 M264 84 V152 M282 88 V152"/>
+        <path d="M158 152 V132 H182 V152"/>
+        <path d="M24 28 H48 M36 16 V40 M292 28 H316 M304 16 V40"/>
+      </svg>
+      <div class="scan"></div>
+    </div>
+    <div class="load-title">科创中心</div>
+    <div class="load-stage" id="loadStage">正在连接服务器…</div>
+    <div class="load-bar"><div class="load-fill" id="loadBar"></div></div>
+    <div class="load-pct" id="loadPct">0%</div>
+    <div id="err"></div>
+  </div>
 </div>
+
+<script>
+// 普通脚本：three.js 的 module 还没从 CDN 下载完时，线稿动画就已经在画。
+(function () {
+  var paths = document.querySelectorAll('.load-svg path');
+  for (var i = 0; i < paths.length; i++) {
+    var p = paths[i], len = p.getTotalLength();
+    p.style.strokeDasharray = len;
+    p.style.strokeDashoffset = len;
+    p.style.animation = 'draw 1.5s cubic-bezier(.4,0,.2,1) ' + (0.12 + i * 0.11) + 's forwards';
+  }
+})();
+</script>
 
 <script type="importmap">
 {
@@ -112,6 +172,32 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+// 静态资源版本号：只有改了 scene.glb 或三个 json 才改这里，让二次访问命中浏览器缓存。
+// 之前用 Date.now() 会让每次打开都是新 URL，26 MB 模型永远重新下载。
+const ASSET_VERSION = '20261130a';
+
+// ===== 加载进度：线稿动画由上面的普通脚本驱动，这里只更新真实进度 =====
+const loadBar = document.getElementById('loadBar');
+const loadPct = document.getElementById('loadPct');
+const loadStage = document.getElementById('loadStage');
+let loadTimer = null;
+function setLoad(pct, stage) {
+  if (pct !== null) {
+    loadBar.style.width = pct + '%';
+    loadPct.textContent = Math.round(pct) + '%';
+  }
+  if (stage) loadStage.textContent = stage;
+}
+function stopLoadTimer() {
+  if (loadTimer) { clearInterval(loadTimer); loadTimer = null; }
+}
+function finishLoad() {
+  stopLoadTimer();
+  setLoad(100, '准备就绪');
+  loading.classList.add('done');
+  setTimeout(() => loading.classList.add('hide'), 420);
+}
 
 const OVERVIEW = { pos: [0, 36, 54], target: [0, 2, 0] };
 const TOPVIEW = { pos: [0, 92, 0.01], target: [0, 0, 0] };
@@ -270,7 +356,9 @@ controls.target.set(...OVERVIEW.target);
 // OutputPass 必须留着，否则 AgX 色调映射和 sRGB 输出会丢，整幅画面发灰。
 // 像素比压到 1.5：46 万三角面 + 全屏 AO 在高分屏上太吃 GPU。
 const composer = new EffectComposer(renderer);
-composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+// EffectComposer 没有 getPixelRatio()，自己记着当前值，切换档位时对比即可
+let composerPR = Math.min(window.devicePixelRatio, 1.5);
+composer.setPixelRatio(composerPR);
 composer.addPass(new RenderPass(scene, camera));
 const gtaoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight, undefined, {
   radius: 0.35,          // 世界单位，家具夹缝尺度
@@ -391,9 +479,82 @@ let allMeshes = [];
 let ceilingMeshes = [];   // 吊顶 / 灯盘 / 灯带：总览时隐藏，进房间时显示
 let clipOn = false;
 let lightingOn = true;
+let farMode = false;      // 远景画质档位：总览且相机离目标足够远时开启
+let detailMeshes = [];    // 远景可隐藏的小构件（椅子/摆件/小设备）
+let lastQualityKey = '';  // 画质状态指纹，避免每帧重编译材质
 
 function setCeilingVisible(on) {
   ceilingMeshes.forEach(o => { o.visible = on; });
+}
+
+// 小构件清单只在模型加载后算一次，逐帧只是切 visible
+function collectDetailMeshes() {
+  detailMeshes = [];
+  if (!model) return;
+  const KEEP = /标志|灯箱|发光|屏|显示|出口|门|窗|玻璃|地面|墙|平台|楼梯|天花/i;
+  const box = new THREE.Box3(), size = new THREE.Vector3();
+  model.traverse(o => {
+    if (!o.isMesh || !o.visible) return;
+    if (/^(吊顶|灯盘|灯带)_R/.test(o.name)) return;   // 吊顶类由 setCeilingVisible 单独管
+    // 门/屏这类是 Group，要看父级名字，别把门里的玻璃当小构件藏掉
+    let p = o, keep = false;
+    while (p && p !== model) { if (KEEP.test(p.name)) { keep = true; break; } p = p.parent; }
+    if (keep || KEEP.test(o.name)) return;
+    box.setFromObject(o);
+    if (box.isEmpty()) return;
+    box.getSize(size);
+    if (Math.max(size.x, size.y, size.z) < 0.55) detailMeshes.push(o);
+  });
+  console.log('far-mode detail meshes:', detailMeshes.length);
+}
+function setDetailVisible(on) {
+  detailMeshes.forEach(o => { o.visible = on; });
+}
+
+// 统一的画质入口：光影/平光、实体/剖切、进房间/回总览、远景/近景全部在这里汇合。
+// 远景关掉 AO、辉光、实时阴影、接触阴影、室内灯和小构件，像素比降到 1；
+// 进房间或拉近后全部恢复。原有按钮状态照旧生效。
+function applyQuality() {
+  const far = farMode, light = lightingOn;
+  const stamp = [far, light, clipOn, !!activeRoom].join('|');
+  if (stamp === lastQualityKey) return;
+  lastQualityKey = stamp;
+
+  renderer.shadowMap.enabled = light;
+  key.castShadow = light && !far;
+  hemi.intensity = light ? 0.45 : 0.75;
+  key.intensity = light ? 1.2 : 1.7;
+  fill.intensity = light ? 0.30 : 0.45;
+  ambient.intensity = light ? 0.05 : 0.12;
+  scene.environmentIntensity = light ? 0.18 : 0.32;
+  setLocalLights(light && !far);
+  setDetailVisible(!far);
+  setCeilingVisible(!!activeRoom);   // 吊顶类放最后，避免和小构件显隐打架
+  contactGroup.visible = light && !far;
+  gtaoPass.enabled = light && !clipOn && !far;
+  bloomPass.enabled = light && !far;
+
+  const pr = far ? 1 : Math.min(window.devicePixelRatio, 1.5);
+  if (Math.abs(composerPR - pr) > 0.01) {
+    composer.setPixelRatio(pr);
+    composerPR = pr;
+  }
+
+  allMeshes.forEach(o => {
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const transparent = mats.some(m => m.transparent || (m.opacity !== undefined && m.opacity < 1));
+    o.castShadow = light && !far && !transparent;
+    o.receiveShadow = light;
+  });
+  allMats.forEach(m => { m.needsUpdate = true; });
+}
+
+function refreshQuality() {
+  const dist = camera.position.distanceTo(controls.target);
+  const threshold = farMode ? 20 : 26;   // 滞回：26 m 外切远景，20 m 内切回近景
+  const wantFar = !activeRoom && dist > threshold;
+  if (wantFar !== farMode) farMode = wantFar;
+  applyQuality();
 }
 
 // 房间之间的通口（three.js 坐标，z = -Y）。
@@ -472,11 +633,11 @@ const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.42);
 
 function setClip(on) {
   clipOn = on;
-  gtaoPass.enabled = lightingOn && !on;
   allMats.forEach(m => {
     m.clippingPlanes = on ? [clipPlane] : null;
     m.needsUpdate = true;
   });
+  applyQuality();
 }
 let currentMode = 'after';
 
@@ -485,11 +646,13 @@ const meta = document.getElementById('meta');
 const loading = document.getElementById('loading');
 const errBox = document.getElementById('err');
 
+setLoad(6, '正在读取场景配置…');
 Promise.all([
-  fetch('cams.json?v=' + Date.now()).then(r => r.json()),
-  fetch('materials.json?v=' + Date.now()).then(r => r.json()),
-  fetch('rooms.json?v=' + Date.now()).then(r => r.json())
+  fetch('cams.json?v=' + ASSET_VERSION).then(r => r.json()),
+  fetch('materials.json?v=' + ASSET_VERSION).then(r => r.json()),
+  fetch('rooms.json?v=' + ASSET_VERSION).then(r => r.json())
 ]).then(([c, m, rm]) => {
+  setLoad(14, '正在下载 3D 模型…');
   cams = c.filter(x => x.name.includes('装修'));
   materialsData = m || {};
   roomsData = rm || [];
@@ -513,6 +676,8 @@ Promise.all([
     }
   }
 }).catch(e => {
+  stopLoadTimer();
+  loadStage.textContent = '加载失败';
   errBox.textContent = '读取配置失败：' + e.message;
 });
 
@@ -605,7 +770,9 @@ function loadModel() {
   // 斜看墙面（走廊那种长贴图）时三线性 mipmap 会选到过粗的一级，字糊成色块。
   // 各向异性过滤让采样沿斜向拉长，近处/远处都清楚；取硬件上限即可。
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  new GLTFLoader().load('scene.glb?v=' + Date.now(), gltf => {
+  new GLTFLoader().load('scene.glb?v=' + ASSET_VERSION, gltf => {
+    stopLoadTimer();
+    setLoad(94, '正在装配材质与灯光…');
     model = gltf.scene;
     const uniq = new Set();
     allMeshes = [];
@@ -659,8 +826,24 @@ function loadModel() {
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
     meta.textContent = `${model.children.length} 个对象 · ${size.x.toFixed(0)} × ${size.z.toFixed(0)} m`;
-    loading.classList.add('hide');
-  }, undefined, err => {
+    collectDetailMeshes();
+    lastQualityKey = '';   // 新材质刚填进 allMats，强制重刷一次画质档位
+    try { refreshQuality(); } catch (e) { console.error('画质初始化失败', e); }
+    finishLoad();
+  }, event => {
+    if (event.lengthComputable && event.total > 0) {
+      setLoad(14 + 78 * (event.loaded / event.total), '正在下载 3D 模型…');
+    } else if (!loadTimer) {
+      // CDN/服务器压缩传输时 total 可能拿不到，给一条缓慢爬升的保底进度，不会假卡在 14%
+      let p = 14;
+      loadTimer = setInterval(() => {
+        p = Math.min(62, p + 1.6);
+        setLoad(p, '正在下载 3D 模型…');
+      }, 350);
+    }
+  }, err => {
+    stopLoadTimer();
+    loadStage.textContent = '加载失败';
     errBox.textContent = '模型加载失败：' + (err && err.message ? err.message : err);
   });
 }
@@ -681,27 +864,10 @@ function applyMode(mode) {
   });
 }
 
-// 光影 / 平光 切换
+// 光影 / 平光 切换（实际开关在 applyQuality 里统一执行）
 function setLighting(on) {
   lightingOn = on;
-  renderer.shadowMap.enabled = on;
-  key.castShadow = on;
-  hemi.intensity = on ? 0.45 : 0.75;
-  key.intensity = on ? 1.2 : 1.7;
-  fill.intensity = on ? 0.30 : 0.45;
-  ambient.intensity = on ? 0.05 : 0.12;
-  scene.environmentIntensity = on ? 0.18 : 0.32;
-  setLocalLights(on);
-  contactGroup.visible = on;
-  gtaoPass.enabled = on && !clipOn;   // 剖面裁剪时法线缓冲仍是整栋楼，关掉 AO 避免错影
-  bloomPass.enabled = on;             // 平光模式不发光晕
-  allMeshes.forEach(o => {
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    const transparent = mats.some(m => m.transparent || (m.opacity !== undefined && m.opacity < 1));
-    o.castShadow = on && !transparent;
-    o.receiveShadow = on;
-  });
-  allMats.forEach(m => { m.needsUpdate = true; });
+  applyQuality();
 }
 document.querySelectorAll('#light button').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -1037,6 +1203,7 @@ const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 function loop(now) {
   requestAnimationFrame(loop);
+  refreshQuality();   // 每帧判定远景/近景，状态没变时立即返回
   if (anim) {
     const k = Math.min((now - anim.start) / anim.dur, 1);
     const e = ease(k);
