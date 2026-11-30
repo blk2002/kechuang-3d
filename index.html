@@ -852,7 +852,8 @@ function applyMode(mode) {
       if (!rec) continue;
       const c = mode === 'before' ? rec.before : rec.after;
       mat.color.setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace);
-      // 只改 uniform，不需要 needsUpdate（那会触发全批 shader 重编译，切配色时卡一下）
+      // 实测：改 color 后必须 needsUpdate，否则贴图材质不刷新，切配色看着没反应
+      mat.needsUpdate = true;
     }
   });
   invalidate();
