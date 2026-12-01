@@ -563,6 +563,32 @@ function setLocalLights(on) {
   });
 }
 
+// 总览展示照明：几束聚光灯从上方斜打在建筑上，像展厅射灯。
+// 只在总览/顶视（未进房间）时开启，进房间关掉，不投影（省开销）。
+const showcaseLights = [];
+function buildShowcaseLights() {
+  if (showcaseLights.length) return;
+  const specs = [
+    { x: -17, z: -3, color: 0xfff1dc, power: 3.4 },
+    { x: -5,  z: -4, color: 0xfff6e8, power: 3.0 },
+    { x: 8,   z: -3, color: 0xfff1dc, power: 3.4 },
+    { x: 19,  z: -2, color: 0xfff6e8, power: 3.0 }
+  ];
+  specs.forEach(s => {
+    const l = new THREE.SpotLight(s.color, s.power, 0, 0.42, 0.7, 0);
+    l.position.set(s.x, 34, s.z + 8);
+    l.target.position.set(s.x, 1, s.z);
+    l.castShadow = false;
+    scene.add(l);
+    scene.add(l.target);
+    showcaseLights.push({ light: l, base: s.power });
+  });
+  console.log('showcase lights:', showcaseLights.length);
+}
+function setShowcaseLights(on) {
+  showcaseLights.forEach(x => { x.light.intensity = on ? x.base : 0; });
+}
+
 let model = null;
 let materialsData = {};
 let cams = [];
@@ -611,6 +637,7 @@ function applyQuality() {
   // 远景省掉 20 盏室内点光源（每盏都参与所有片元着色，是实打实的开销）；
   // 亮灭是整体的、渐变的，不会出现"部分模型闪"
   setLocalLights(light && !far);
+  setShowcaseLights(light && !activeRoom);   // 总览展示灯：进房间即关
   setCeilingVisible(!!activeRoom);
   contactGroup.visible = light;
   bloomPass.enabled = light;
@@ -721,6 +748,7 @@ Promise.all([
   roomsData = rm || [];
   buildChips();
   buildLocalLights();
+  buildShowcaseLights();
   loadModel();
   if (new URLSearchParams(location.search).get('view') === 'top') {
     camera.position.set(...TOPVIEW.pos);
