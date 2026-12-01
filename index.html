@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>科创中心 · 装修效果查看器</title>
+<title>石光中学 · 科创中心</title>
 <style>
   :root{
     --paper:#F7F5F0;
@@ -24,6 +24,25 @@
   canvas{display:block;position:fixed;inset:0;cursor:grab;}
   canvas:active{cursor:grabbing;}
 
+  /* ================= 右侧固定介绍（总览显示，进房间隐藏） ================= */
+  #intro{position:fixed;z-index:9;right:64px;top:50%;transform:translateY(-50%);
+    width:370px;max-height:calc(100vh - 180px);overflow-y:auto;
+    padding:18px 16px 18px 22px;margin-left:-22px;
+    border-left:2px solid var(--accent);border-radius:0 4px 4px 0;
+    background:rgba(250,248,244,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    opacity:0;pointer-events:none;transition:opacity .38s ease;}
+  #intro.on{opacity:1;pointer-events:auto;}
+  #intro::-webkit-scrollbar{width:0;}
+  #intro .eyebrow2{font-size:11px;letter-spacing:2px;color:var(--muted);line-height:1;}
+  #intro h2{font-size:19px;font-weight:500;letter-spacing:3px;line-height:1.2;
+    color:var(--ink);margin:12px 0 16px;}
+  #intro hr{border:0;border-top:1px solid var(--hair);margin:0 0 18px;}
+  #intro p{font-size:13px;line-height:1.95;color:#33302B;margin:0 0 15px;
+    text-align:justify;}
+  #intro h3{font-size:12px;font-weight:600;letter-spacing:1.5px;color:var(--accent);
+    margin:20px 0 8px;}
+  #intro p:last-child{margin-bottom:0;}
+
   /* ================= 顶栏 ================= */
   #top{position:fixed;z-index:10;top:0;left:0;right:0;padding:22px 26px;
     display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
@@ -33,12 +52,8 @@
     box-shadow:var(--shadow);padding:15px 24px 14px 17px;display:flex;gap:13px;}
   .brand .rule{width:2px;flex:0 0 2px;background:var(--accent);}
   .brand .txt{display:flex;flex-direction:column;min-width:0;}
-  .eyebrow{font-size:11px;letter-spacing:1.6px;color:var(--faint);line-height:1;white-space:nowrap;}
-  .title{font-size:24px;font-weight:500;letter-spacing:7px;line-height:1;color:var(--ink);
-    margin:9px 0 10px;text-indent:2px;}
-  .brand hr{border:0;border-top:1px solid var(--hair2);margin:0 0 9px;width:100%;}
-  .meta{font-size:11px;color:var(--ink2);letter-spacing:.3px;line-height:1;
-    font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .title{font-size:20px;font-weight:500;letter-spacing:5px;line-height:1;color:var(--ink);
+    margin:0;text-indent:5px;}
   .controls{display:flex;align-items:center;gap:22px;padding:11px 19px;
     background:var(--card);border:1px solid var(--hair);border-radius:4px;box-shadow:var(--shadow);}
   .tlink{display:inline-flex;align-items:center;gap:7px;border:0;background:none;font:inherit;
@@ -140,8 +155,8 @@
     background:linear-gradient(90deg,transparent,rgba(47,93,69,.75),transparent);
     animation:scan 3.4s ease-in-out infinite;}
   @keyframes scan{0%,100%{top:8%;opacity:0;}12%{opacity:1;}88%{opacity:1;}50%{top:92%;}}
-  .load-title{font-size:17px;font-weight:500;letter-spacing:12px;color:var(--ink);
-    text-indent:12px;}
+  .load-title{font-size:16px;font-weight:500;letter-spacing:8px;color:var(--ink);
+    text-indent:8px;}
   .load-stage{font-size:11px;color:var(--muted);letter-spacing:1.6px;min-height:17px;}
   .load-bar{width:100%;height:2px;border-radius:2px;background:var(--hair);overflow:hidden;}
   .load-fill{height:100%;width:0%;border-radius:2px;background:var(--accent);
@@ -160,16 +175,24 @@
   <div class="brand">
     <span class="rule"></span>
     <div class="txt">
-      <span class="eyebrow">石光中学 · 一层装修</span>
-      <h1 class="title">科创中心</h1>
-      <hr>
-      <span class="meta" id="meta">正在读取场景…</span>
+      <h1 class="title">石光中学 · 科创中心</h1>
     </div>
   </div>
   <div class="controls">
     <button class="tlink on" id="btnLight"><span class="d"></span>光影</button>
   </div>
 </div>
+
+<aside id="intro">
+  <div class="eyebrow2">SHIGUANG · INNOVATION CENTER</div>
+  <h2>石光中学 · 科创中心</h2>
+  <hr>
+  <p>石光中学科创中心是学校落实"教育、科技、人才"三位一体战略部署的核心载体，秉持"心中有光，行有所为"的育人导向，建有智行创新、蔡丽双智能制造、工程创美三大准工业级实验室，总面积超 400 平方米，已于本学期正式投入使用。</p>
+  <h3>三大实验室</h3>
+  <p>智行创新实验室聚焦新能源汽车认知、AI 自动驾驶与火星车探索，配备 3000mm×3000mm 自定义道路沙盘及小型载人电动车制作模块。蔡丽双智能制造实验室面向人工智能、数字制造与自动化，配备教育机器人、无人机及开源硬件，支撑从基础认知到国际竞赛的连续学习。工程创美实验室配备激光切割、3D 打印等加工设备，学生在这里把创意做成实物。</p>
+  <h3>课程与竞赛</h3>
+  <p>课程上，中心推行"一核四阶"体系和"双师制"，由校内导师与行业专家共同授课，从普及到进阶、从特长到创生。学校连续多年组织学生参加白名单赛事：近两届福建省青少年科技创新大赛均获工程学一等奖，第 23 届福建省青少年机器人竞赛获初中组篮球机器人全省冠军，WRCF2025 世界机器人大赛总决赛获高中组二等奖。</p>
+</aside>
 
 <div id="bottom">
   <div class="bar">
@@ -240,7 +263,7 @@
       </svg>
       <div class="scan"></div>
     </div>
-    <div class="load-title">科创中心</div>
+    <div class="load-title">石光中学 · 科创中心</div>
     <div class="load-stage" id="loadStage">正在连接服务器…</div>
     <div class="load-bar"><div class="load-fill" id="loadBar"></div></div>
     <div class="load-pct" id="loadPct">0%</div>
@@ -281,7 +304,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 // 静态资源版本号：只有改了 scene.glb 或三个 json 才改这里，让二次访问命中浏览器缓存。
 // 之前用 Date.now() 会让每次打开都是新 URL，26 MB 模型永远重新下载。
-const ASSET_VERSION = '20261130a';
+const ASSET_VERSION = '20261201b';
 
 // ===== 加载进度：线稿动画由上面的普通脚本驱动，这里只更新真实进度 =====
 const loadBar = document.getElementById('loadBar');
@@ -305,7 +328,8 @@ function finishLoad() {
   setTimeout(() => loading.classList.add('hide'), 420);
 }
 
-const OVERVIEW = { pos: [0, 36, 54], target: [0, 2, 0] };
+// 总览机位：相机在对建筑中心，旋转绕中心；画面偏左下由 setViewOffset 实现（见 updateViewOffset）
+const OVERVIEW = { pos: [0, 24.4, 38.3], target: [0, 2, 0] };
 const TOPVIEW = { pos: [0, 92, 0.01], target: [0, 0, 0] };
 const GATEVIEW = { pos: [-39, 5, 11], target: [-23.97, 1.4, -1.0] };
 
@@ -594,6 +618,8 @@ let materialsData = {};
 let cams = [];
 let roomsData = [];
 let activeRoom = null;
+let roomFlight = null;   // 房间飞行状态（提前声明：applyQuality 里要用，晚声明会踩 TDZ）
+let viewOffsetFactor = 1;   // 视口偏移强度：1=总览构图，0=居中（房间内 / 飞行途中）
 let allMeshes = [];
 let ceilingMeshes = [];   // 吊顶 / 灯盘 / 灯带：总览时隐藏，进房间时显示
 let lightingOn = true;
@@ -611,6 +637,49 @@ function setCeilingVisible(on) {
   let changed = false;
   ceilingMeshes.forEach(o => { if (o.visible !== on) { o.visible = on; changed = true; } });
   if (changed) requestShadowUpdate();   // 吊顶投影变了，阴影要重算一次
+}
+
+// 总览矮墙：把墙/门窗/贴墙构件在 y=1.5 处水平裁掉，像建筑沙盘，看清房间内部。
+// 只改 plane 的 constant（不增减 clippingPlanes 数量），避免切房间时重编译 shader。
+const WALL_CUT = /^(墙体|补墙|窗|门_|屏风|书法画_R11_屏风|R07_门套|主题墙|屏墙|玻璃_门窗|窗框_外窗|窗台石|玻璃墙_R11|彩带_R11_玻璃墙|柱_R11_玻璃墙|玻璃围栏_R11|玻璃扶手_R11|楼梯侧墙_R11|展示板_二层|书法画_二层|洞洞板|储物格_R11_尖顶|R05_北扩|大屏_R06|空调_)/;
+const wallClipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
+function setupWallClipping() {
+  model.traverse(o => {
+    if (!o.isMesh || !WALL_CUT.test(o.name)) return;
+    const src = Array.isArray(o.material) ? o.material : [o.material];
+    const clones = src.map(m => {
+      const c = m.clone();
+      c.clippingPlanes = [wallClipPlane];
+      c.clipShadows = true;
+      return c;
+    });
+    o.material = Array.isArray(o.material) ? clones : clones[0];
+  });
+}
+function setWallCut(on) {
+  wallClipPlane.constant = on ? 1.5 : 1000;
+  requestShadowUpdate();
+}
+
+// 总览矮墙开关：房间内全高 / 总览矮墙 / 飞行途中按相机高度决定。
+// 飞行刚开始时沿用起飞前的状态，升到墙顶以上才裁——否则人还在房间里，
+// 四周的墙会在起飞那一帧当面塌成 1.5 m。
+function wantWallCut() {
+  if (activeRoom) return false;
+  if (roomFlight) return !!roomFlight.cut;
+  return true;
+}
+
+// 总览画面偏移：相机看向建筑中心（旋转绕中心），靠视口偏移把建筑挪到画面左下，
+// 给右侧介绍留位置。进房间/飞行中把强度收到 0，且由 loop 逐帧逼近（直接切会横跳）。
+function updateViewOffset() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const strength = camera.position.y > 60 ? 0 : viewOffsetFactor;   // 顶视俯瞰一律居中
+  if (strength <= 0.002) {
+    if (camera.view && camera.view.enabled) camera.clearViewOffset();
+  } else {
+    camera.setViewOffset(w, h, w * 0.16 * strength, -h * 0.05 * strength, w, h);
+  }
 }
 
 // 统一的画质入口。关键原则：档位切换只改灯光数量这类"便宜开关"，
@@ -637,8 +706,13 @@ function applyQuality() {
   // 远景省掉 20 盏室内点光源（每盏都参与所有片元着色，是实打实的开销）；
   // 亮灭是整体的、渐变的，不会出现"部分模型闪"
   setLocalLights(light && !far);
-  setShowcaseLights(light && !activeRoom);   // 总览展示灯：进房间即关
+  setShowcaseLights(light && !activeRoom && !roomFlight);   // 总览展示灯：飞行/进房间都关
+  // 介绍面板：只在"真·总览"出现。房间之间跳转时 activeRoom 会先被清空，
+  // 若不看 roomFlight，飞行途中会闪一下介绍面板。
+  document.getElementById('intro').classList.toggle('on', !activeRoom && !roomFlight);
   setCeilingVisible(!!activeRoom);
+  setWallCut(wantWallCut());   // 总览矮墙 1.5m / 房间内全高 / 飞行中按高度
+  updateViewOffset();   // 总览偏左下 / 房间内还原
   contactGroup.visible = light;
   bloomPass.enabled = light;
   invalidate();
@@ -732,7 +806,6 @@ function blocked(x, z) {
 let currentMode = 'after';
 
 const chipRow = document.getElementById('rooms');
-const meta = document.getElementById('meta');
 const loading = document.getElementById('loading');
 const errBox = document.getElementById('err');
 
@@ -921,6 +994,7 @@ function loadModel() {
       }
     });
     setupDoors();   // 玻璃门绕合页旋转的枢轴
+    setupWallClipping();   // 墙类材质克隆 + 裁剪面（总览矮墙）
     // 吊顶/跌级边/灯槽单独收集，按视角显隐（总览隐藏，进房间显示）
     ceilingMeshes = [];
     model.traverse(o => {
@@ -931,10 +1005,6 @@ function loadModel() {
     buildContactShadows();
     applyMode(currentMode);
     requestShadowUpdate();   // 模型刚进场，算一次静态阴影（之后不再每帧重画）
-    const box = new THREE.Box3().setFromObject(model);
-    const size = box.getSize(new THREE.Vector3());
-    const objCount = model.children.filter(c => !c.userData.doorPivot).length;
-    meta.textContent = `${objCount} 个对象 · ${size.x.toFixed(0)} × ${size.z.toFixed(0)} m`;
     lastQualityKey = '';   // 新材质刚进场，强制重刷一次画质档位
     try { refreshQuality(); applyQuality(); } catch (e) { console.error('画质初始化失败', e); }
     finishLoad();
@@ -1244,7 +1314,6 @@ function roomPose(preset) {
   return { eye, pitch, yaw, quat };
 }
 
-let roomFlight = null;
 function landRoom(room, p) {
   roomFlight = null;
   activeRoom = room;
@@ -1264,6 +1333,7 @@ function landRoom(room, p) {
 
 function enterRoom(room, preset) {
   anim = null;
+  const fromOverview = !activeRoom;   // 起飞前是不是在总览（决定墙体/偏移的初始状态）
   activeRoom = null;         // 飞行期间不走第一人称分支，否则朝向会被每帧覆盖
   dragging = false;
   keys.clear();
@@ -1275,12 +1345,29 @@ function enterRoom(room, preset) {
     landRoom(room, p);
     return;
   }
+  // 弧线越顶：起点与目标视点之间拉一条二次贝塞尔，控制点抬高，让相机从建筑上方
+  // 掠过再俯冲落位。原来的直线飞行必然穿墙，镜头贴到墙面上糊成一片，就是"丑"的主因。
+  // 抬多高随距离变：隔壁房间只小跳一下，跨半个楼才升到沙盘高度。
+  const apex = Math.min(26, 5.5 + dist * 0.5);
+  const hold = 80;                                        // 起落各留静帧，别一按就窜
+  const travel = Math.min(1500, Math.max(860, 700 + dist * 22));
   roomFlight = {
-    p0: camera.position.clone(), p1: p.eye,
-    q0: camera.quaternion.clone(), q1: p.quat,
+    p0: camera.position.clone(),
+    p1: p.eye.clone(),
+    ctrl: new THREE.Vector3(
+      (camera.position.x + p.eye.x) * 0.5,
+      apex * 2 - (camera.position.y + p.eye.y) * 0.5,       // 使 t=0.5 处刚好到达 apex
+      (camera.position.z + p.eye.z) * 0.5
+    ),
+    q0: camera.quaternion.clone(),
+    q1: p.quat.clone(),
+    lookQ: new THREE.Quaternion(),
+    lookM: new THREE.Matrix4(),
+    up: new THREE.Vector3(0, 1, 0),
     pose: p, room,
     start: performance.now(),
-    dur: Math.min(1500, 720 + dist * 11)
+    hold, dur: travel + hold * 2,
+    cut: fromOverview
   };
   setCeilingVisible(false);   // 飞行途中先收吊顶，落地再显示
   applyQuality();
@@ -1370,6 +1457,7 @@ renderer.domElement.addEventListener('dblclick', () => {
 });
 
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const smooth01 = t => { const x = clampNum(t, 0, 1); return x * x * (3 - 2 * x); };
 
 function loop(now) {
   requestAnimationFrame(loop);
@@ -1378,18 +1466,48 @@ function loop(now) {
   let active = false;
   if (roomFlight) {
     active = true;
-    const k = Math.min((now - roomFlight.start) / roomFlight.dur, 1);
+    const f = roomFlight;
+    const t = now - f.start;
+    const k = clampNum((t - f.hold) / (f.dur - f.hold * 2), 0, 1);   // 掐头去尾留静帧
     const e = ease(k);
-    camera.position.lerpVectors(roomFlight.p0, roomFlight.p1, e);
-    camera.quaternion.slerpQuaternions(roomFlight.q0, roomFlight.q1, e);
-    if (k >= 1) landRoom(roomFlight.room, roomFlight.pose);
+    const u = 1 - e;
+    // 二次贝塞尔：起点 → 抬高控制点 → 目标视点
+    camera.position.set(
+      u * u * f.p0.x + 2 * u * e * f.ctrl.x + e * e * f.p1.x,
+      u * u * f.p0.y + 2 * u * e * f.ctrl.y + e * e * f.p1.y,
+      u * u * f.p0.z + 2 * u * e * f.ctrl.z + e * e * f.p1.z
+    );
+    // 朝向：飞行途中始终朝向目标视点（像无人机），起步 22% 从原朝向转过去，
+    // 最后 38% 再并进房间固定朝向——两头都不硬跳，也不会边挪边乱甩。
+    f.lookM.lookAt(camera.position, f.p1, f.up);
+    f.lookQ.setFromRotationMatrix(f.lookM);
+    camera.quaternion.copy(f.q0)
+      .slerp(f.lookQ, smooth01(k / 0.22))
+      .slerp(f.q1, smooth01((k - 0.62) / 0.38));
+    // 墙体裁剪：升到最高墙（7m）以上才裁成 1.5m，落回室内才恢复全高。
+    // 这样起飞、落地都在人已经脱离墙面遮挡的高度上完成，不会当面塌墙/立墙。
+    const cut = f.cut ? camera.position.y > 7.6 : camera.position.y > f.p1.y + 1.4;
+    if (cut !== f.cut) { f.cut = cut; setWallCut(cut); }
+    if (t >= f.dur) landRoom(f.room, f.pose);
   } else if (anim) {
     active = true;
     const k = Math.min((now - anim.start) / anim.dur, 1);
     const e = ease(k);
     camera.position.lerpVectors(anim.p0, anim.p1, e);
     controls.target.lerpVectors(anim.t0, anim.t1, e);
-    if (k >= 1) anim = null;
+    if (k >= 1) { anim = null; updateViewOffset(); }   // 落位后按相机高度决定是否偏移
+  }
+  // 视口偏移逐帧逼近目标值：总览要构图偏移，房间内/飞行中要居中。
+  // 直接切会让整幅画面横跳一下，这里做 0.3 秒左右的过渡。
+  const wantOfs = (!activeRoom && !roomFlight) ? 1 : 0;
+  if (Math.abs(viewOffsetFactor - wantOfs) > 0.002) {
+    viewOffsetFactor += (wantOfs - viewOffsetFactor) * 0.14;
+    updateViewOffset();
+    active = true;
+  } else if (viewOffsetFactor !== wantOfs) {
+    viewOffsetFactor = wantOfs;
+    updateViewOffset();
+    active = true;
   }
   if (!activeRoom && !roomFlight && controls.update()) active = true;   // OrbitControls 阻尼未停
   if (activeRoom) {
@@ -1438,6 +1556,7 @@ requestAnimationFrame(loop);
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  updateViewOffset();   // 视口偏移按新尺寸重算
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
   bloomPass.setSize(window.innerWidth / 2, window.innerHeight / 2);
