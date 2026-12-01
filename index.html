@@ -893,10 +893,10 @@ function loadModel() {
       }
     });
     setupDoors();   // 玻璃门绕合页旋转的枢轴
-    // 吊顶/灯盘/灯带单独收集，按视角显隐
+    // 吊顶/跌级边/灯槽单独收集，按视角显隐（总览隐藏，进房间显示）
     ceilingMeshes = [];
     model.traverse(o => {
-      if (o.isMesh && /^(吊顶|灯盘|灯带)_R/.test(o.name)) ceilingMeshes.push(o);
+      if (o.isMesh && /^(吊顶|灯盘|灯带|跌级边|灯槽)_R/.test(o.name)) ceilingMeshes.push(o);
     });
     setCeilingVisible(false);   // 初始总览：隐藏
     scene.add(model);
