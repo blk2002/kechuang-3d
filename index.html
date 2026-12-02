@@ -1281,6 +1281,10 @@ function setupDoors() {
     // 彩带东半段、门把手（含顶部闭门器）都要跟着门扇一起转
     const ribbon = model.getObjectByName('彩带_门扇_' + suffix);
     const handle = model.getObjectByName('把手_门扇_' + suffix);
+    // 走廊侧看到的就是这半扇固定玻璃 —— 它不转，但必须能点开这扇门，
+    // 否则射线会穿过它继续往后飞，落空（门不动）或者打中走廊深处另一扇门（串门）。
+    const fixedPanel = model.getObjectByName('固定片_' + suffix);
+    const fixedRibbon = model.getObjectByName('彩带_固定_' + suffix);
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(leaf);       // 合页按门扇自己的包围盒定位
     const hx = hingeAtEast ? box.max.x : box.min.x;
@@ -1288,6 +1292,16 @@ function setupDoors() {
     // 单边开门，只朝房间内侧开：南侧房间门（z≈0.6）往 +z 转，北侧房间门（z≈-2.55）往 −z 转。
     // 合页在东端时门扇自由端朝西，转向与合页在西端时相反。
     const dir = hingeAtEast ? (hz > 0 ? 1 : -1) : (hz > 0 ? -1 : 1);
+
+    // 门洞矩形（世界坐标）：门扇 + 固定片两片玻璃合起来就是整个洞口。
+    // 所有可开合玻璃门都开在 z 为常数的墙上，矩形铺在 x-y 面，用来给射线做兜底判定。
+    const holeBox = new THREE.Box3().setFromObject(leaf);
+    if (fixedPanel) holeBox.union(new THREE.Box3().setFromObject(fixedPanel));
+    const hole = {
+      x0: holeBox.min.x - 0.03, x1: holeBox.max.x + 0.03,
+      y0: holeBox.min.y - 0.03, y1: holeBox.max.y + 0.03,
+      z: (holeBox.min.z + holeBox.max.z) / 2
+    };
 
     const parent = leaf.parent;
     parent.updateWorldMatrix(true, false);
@@ -1301,16 +1315,36 @@ function setupDoors() {
     if (ribbon) pivot.attach(ribbon);               // 彩带东半段跟着门扇走
     if (handle) pivot.attach(handle);               // 把手/闭门器跟着门扇走
 
-    const rec = { pivot, open: false, target: 0, dir };
+    const rec = { pivot, open: false, target: 0, dir, hole };
     doors.push(rec);
     doorByName.set(o.name, rec);
-    // 门框、固定侧片、固定彩带都留在原处，但点它们也能开合门扇
-    for (const root of [o, pivot]) {
+    // 门框、会转的门扇那一侧、固定片那一侧、固定彩带，全部登记成可点
+    for (const root of [o, pivot, fixedPanel, fixedRibbon]) {
+      if (!root) continue;
       root.traverse(c => { if (c.isMesh) { doorTargets.push(c); doorByMesh.set(c, rec); } });
     }
   }
   doorRaycaster = new THREE.Raycaster();
   doorNdc = new THREE.Vector2();
+}
+
+// 兜底：射线一个门的 mesh 都没打中（点在门框缝里、两片玻璃之间的门中梃上），
+// 就拿每扇门的门洞矩形求交，取离观察者最近的那扇。只在没打中任何实体时才用。
+const _holeHit = new THREE.Vector3();
+function pickDoorByHole(ray, maxDist) {
+  let best = null, bestD = maxDist;
+  for (const d of doors) {
+    const h = d.hole;
+    if (!h) continue;
+    if (Math.abs(ray.direction.z) < 1e-4) continue;
+    const t = (h.z - ray.origin.z) / ray.direction.z;   // 到该门所在墙面的距离
+    if (t <= 0 || t >= bestD) continue;
+    _holeHit.copy(ray.direction).multiplyScalar(t).add(ray.origin);
+    if (_holeHit.x < h.x0 || _holeHit.x > h.x1) continue;
+    if (_holeHit.y < h.y0 || _holeHit.y > h.y1) continue;
+    best = d; bestD = t;
+  }
+  return best;
 }
 
 function tryDoorClick(e) {
@@ -1320,8 +1354,9 @@ function tryDoorClick(e) {
   doorNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   doorRaycaster.setFromCamera(doorNdc, camera);
   const hits = doorRaycaster.intersectObjects(doorTargets, false);
-  if (!hits.length) return;
-  const rec = doorByMesh.get(hits[0].object);
+  // 命中门体就取最近的那一处；固定片也已登记，所以走廊侧点哪半扇都是这扇门
+  let rec = hits.length ? doorByMesh.get(hits[0].object) : null;
+  if (!rec) rec = pickDoorByHole(doorRaycaster.ray, 10);   // 兜底，10 m 内有效
   if (!rec) return;
   rec.open = !rec.open;
   rec.target = rec.open ? rec.dir * 1.40 : 0;       // 1.40 rad ≈ 80°
