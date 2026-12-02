@@ -735,7 +735,16 @@ function refreshQuality() {
 const PORTALS = [
   { a: '创美一', b: '创美二', x: [-13.45, -12.35], z: [3.20, 5.20], mid: -12.90, axis: 'x' },
   // 2026-11-19：入口走廊 A1~I1（北边整条 x10.5~19.3）与主走廊连通，按 z 切换
-  { a: '主走廊', b: '入口走廊', x: [10.5, 19.3], z: [0.0, 1.05], mid: 0.55, axis: 'z' }
+  { a: '主走廊', b: '入口走廊', x: [10.5, 19.3], z: [0.0, 1.05], mid: 0.55, axis: 'z' },
+  // 2026-12-02：七个玻璃门洞。带 door 字段的通口只在门开着时生效，
+  // 条带在 z 方向比门洞深一截（跨过房间的 WALL_MARGIN 0.32），否则人走到门口会被边界卡住。
+  { a: '主走廊', b: '技术支持中心', x: [-21.20, -20.00], z: [0.00, 1.10], mid: 0.55, axis: 'z', door: '门_R08_玻璃门' },
+  { a: '主走廊', b: '创美一', x: [-16.70, -15.35], z: [0.00, 1.10], mid: 0.55, axis: 'z', door: '门_R09_创美一玻璃门' },
+  { a: '主走廊', b: '创美二', x: [-12.90, -11.55], z: [0.00, 1.10], mid: 0.55, axis: 'z', door: '门_R10_创美二玻璃门' },
+  { a: '主走廊', b: '蔡丽双实验室', x: [-7.09, -5.71], z: [0.00, 1.10], mid: 0.55, axis: 'z', door: '门_R11_玻璃门_A' },
+  { a: '主走廊', b: '蔡丽双实验室', x: [8.60, 9.98], z: [0.00, 1.10], mid: 0.55, axis: 'z', door: '门_R11_玻璃门_B' },
+  { a: '智行创新实验室', b: '主走廊', x: [-4.90, -3.52], z: [-3.10, -2.00], mid: -2.55, axis: 'z', door: '门_R01_玻璃门_U7' },
+  { a: '慧眼数据舱', b: '主走廊', x: [21.79, 22.79], z: [-3.10, -2.00], mid: -2.55, axis: 'z', door: '门_R06_玻璃门' }
 ];
 
 // 房间内的实体障碍（three.js 坐标，z = -Y），漫游时不可穿越
@@ -1169,8 +1178,16 @@ function insidePart(parts, part, x, z) {
          z >= part.min[2] + needN && z <= part.max[2] - needS;
 }
 
+// 带 door 的通口要门真打开才放行：关门立刻恢复阻挡，开门要转到约 57°（1.0 rad）以上
+function doorIsOpen(name) {
+  const rec = doorByName.get(name);
+  if (!rec || !rec.open) return false;
+  return Math.abs(rec.pivot.rotation.y) > 1.0;
+}
+
 function findPortal(x, z) {
   for (const p of PORTALS) {
+    if (p.door && !doorIsOpen(p.door)) continue;
     if (x >= p.x[0] && x <= p.x[1] && z >= p.z[0] && z <= p.z[1]) return p;
   }
   return null;
@@ -1240,6 +1257,7 @@ const OPEN_DOORS = new Set([
 const doors = [];
 const doorTargets = [];
 const doorByMesh = new Map();
+const doorByName = new Map();   // 门名 -> 记录，给 PORTALS 判断门开没开
 let doorRaycaster = null, doorNdc = null;
 
 function setupDoors() {
@@ -1285,6 +1303,7 @@ function setupDoors() {
 
     const rec = { pivot, open: false, target: 0, dir };
     doors.push(rec);
+    doorByName.set(o.name, rec);
     // 门框、固定侧片、固定彩带都留在原处，但点它们也能开合门扇
     for (const root of [o, pivot]) {
       root.traverse(c => { if (c.isMesh) { doorTargets.push(c); doorByMesh.set(c, rec); } });
@@ -1306,6 +1325,8 @@ function tryDoorClick(e) {
   if (!rec) return;
   rec.open = !rec.open;
   rec.target = rec.open ? rec.dir * 1.40 : 0;       // 1.40 rad ≈ 80°
+  // 关门那一刻通口立刻失效，如果人正站在门洞里会被夹住 —— 拉回当前房间内
+  if (!rec.open) clampPos();
   invalidate();
 }
 
