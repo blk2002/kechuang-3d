@@ -304,7 +304,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 // 静态资源版本号：只有改了 scene.glb 或三个 json 才改这里，让二次访问命中浏览器缓存。
 // 之前用 Date.now() 会让每次打开都是新 URL，26 MB 模型永远重新下载。
-const ASSET_VERSION = '20261201b';
+const ASSET_VERSION = '20261201e';
 
 // ===== 加载进度：线稿动画由上面的普通脚本驱动，这里只更新真实进度 =====
 const loadBar = document.getElementById('loadBar');
@@ -1245,18 +1245,33 @@ let doorRaycaster = null, doorNdc = null;
 function setupDoors() {
   model.updateMatrixWorld(true);
   const toOpen = [];
-  model.traverse(o => { if (o.isGroup && OPEN_DOORS.has(o.name)) toOpen.push(o); });
+  model.traverse(o => { if (OPEN_DOORS.has(o.name)) toOpen.push(o); });
   for (const o of toOpen) {
-    // 一个门节点里混了门框、玻璃门扇、彩带和工作柜脚：只有门扇该跟着合页转，
-    // 门框转起来会整块甩出墙洞（这是之前"打开方式不对"的根源）。
-    const leaves = o.children.filter(c => c.isMesh && /玻璃门|门彩带/.test((c.material && c.material.name) || ''));
-    if (!leaves.length) continue;
-    const box = new THREE.Box3();
-    leaves.forEach(c => box.expandByObject(c));     // 合页按门扇自己的包围盒定位
-    const hx = box.min.x;                           // 合页取门扇最西端
+    // 玻璃、彩带、把手都在 Blender 里拆成独立对象：门扇_* / 彩带_门扇_* / 把手_门扇_* 跟着合页转，
+    // 固定片_* / 彩带_固定_* 留在原处。门节点剩下的只有门框，不能跟着转 —— 转起来会整块甩出墙洞。
+    const suffix = o.name.replace(/^门_/, '');
+    let leaf = model.getObjectByName('门扇_' + suffix);
+    let hingeAtEast = true;                         // 拆出来的门扇都在东片，合页落在东侧外框
+    if (!leaf) {
+      // 单片门（R06 数据舱）：整扇只有一片玻璃、还在门节点里，整片当门扇，合页在西侧外框。
+      const glass = [];
+      o.traverse(c => { if (c.isMesh && /玻璃门/.test((c.material && c.material.name) || '')) glass.push(c); });
+      leaf = glass[0];
+      hingeAtEast = false;
+    }
+    if (!leaf) continue;
+    // 彩带东半段、门把手（含顶部闭门器）都要跟着门扇一起转
+    const ribbon = model.getObjectByName('彩带_门扇_' + suffix);
+    const handle = model.getObjectByName('把手_门扇_' + suffix);
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(leaf);       // 合页按门扇自己的包围盒定位
+    const hx = hingeAtEast ? box.max.x : box.min.x;
     const hz = (box.min.z + box.max.z) / 2;
-    const dir = hz > 0 ? -1 : 1;                    // 走廊北侧门朝 +z 开进房间，南侧门朝 -z 开进房间
-    const parent = o.parent;
+    // 单边开门，只朝房间内侧开：南侧房间门（z≈0.6）往 +z 转，北侧房间门（z≈-2.55）往 −z 转。
+    // 合页在东端时门扇自由端朝西，转向与合页在西端时相反。
+    const dir = hingeAtEast ? (hz > 0 ? 1 : -1) : (hz > 0 ? -1 : 1);
+
+    const parent = leaf.parent;
     parent.updateWorldMatrix(true, false);
     const hp = parent.worldToLocal(new THREE.Vector3(hx, 0, hz));
     const pivot = new THREE.Group();
@@ -1264,11 +1279,16 @@ function setupDoors() {
     pivot.userData.doorPivot = true;                // 只用来转门扇，不计入 HUD 的对象数
     parent.add(pivot);
     pivot.updateWorldMatrix(true, false);
-    leaves.forEach(c => pivot.attach(c));           // attach 保持门扇的世界位置不变
+    pivot.attach(leaf);                             // attach 保持门扇的世界位置不变
+    if (ribbon) pivot.attach(ribbon);               // 彩带东半段跟着门扇走
+    if (handle) pivot.attach(handle);               // 把手/闭门器跟着门扇走
+
     const rec = { pivot, open: false, target: 0, dir };
     doors.push(rec);
-    // 门框留在墙上，但点门框也能开合
-    o.traverse(c => { if (c.isMesh) { doorTargets.push(c); doorByMesh.set(c, rec); } });
+    // 门框、固定侧片、固定彩带都留在原处，但点它们也能开合门扇
+    for (const root of [o, pivot]) {
+      root.traverse(c => { if (c.isMesh) { doorTargets.push(c); doorByMesh.set(c, rec); } });
+    }
   }
   doorRaycaster = new THREE.Raycaster();
   doorNdc = new THREE.Vector2();
