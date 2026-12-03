@@ -134,6 +134,52 @@
   .card .st{display:flex;gap:16px;font-size:11px;color:var(--muted);
     border-top:1px solid var(--hair2);padding-top:10px;font-variant-numeric:tabular-nums;}
 
+  /* ================= 院士全屏动画 ================= */
+  #alumni{position:fixed;inset:0;z-index:60;display:none;overflow:hidden;background:#6f1515;
+    font-family:inherit;color:#fff;}
+  #alumni.on{display:block;}
+  #alumni .red{position:absolute;inset:0;background:linear-gradient(160deg,#851b1b,#5c1010);}
+  #alumni .red-l,#alumni .red-r{position:absolute;top:0;bottom:0;width:50%;z-index:5;
+    background:linear-gradient(160deg,#851b1b,#5c1010);transition:transform .85s cubic-bezier(.7,0,.2,1);}
+  #alumni .red-l{left:0;clip-path:polygon(0 0,100% 0,64% 100%,0 100%);}
+  #alumni .red-r{right:0;clip-path:polygon(0 0,100% 0,100% 100%,36% 100%);}
+  #alumni.open .red-l{transform:translateX(-101%);}
+  #alumni.open .red-r{transform:translateX(101%);}
+  #alumni .center-logo{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:7;
+    width:min(320px,34vw);transition:opacity .5s,transform .7s;}
+  #alumni .center-logo img{width:100%;display:block;filter:drop-shadow(0 8px 30px rgba(0,0,0,.3));}
+  #alumni.open .center-logo{opacity:0;transform:translate(-50%,-50%) scale(.55);}
+  #alumni .page{position:absolute;inset:0;z-index:3;opacity:0;transition:opacity .6s .35s;}
+  #alumni.open .page{opacity:1;}
+  #alumni .bg-school{position:absolute;right:0;top:0;bottom:0;width:62%;
+    object-fit:cover;opacity:.9;clip-path:polygon(38% 0,100% 0,100% 100%,0 100%);}
+  #alumni .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(100,18,18,.97) 0%,rgba(100,18,18,.92) 38%,rgba(100,18,18,.35) 68%,rgba(100,18,18,.15) 100%);}
+  #alumni .head{position:absolute;left:5vw;top:5vh;z-index:8;}
+  #alumni .head .cn{font-size:clamp(22px,2.6vw,42px);font-weight:500;letter-spacing:5px;}
+  #alumni .head .en{font-size:clamp(10px,1vw,15px);letter-spacing:2px;opacity:.75;margin-top:6px;}
+  #alumni .badges{position:absolute;right:5vw;top:6vh;z-index:8;text-align:right;
+    font-size:clamp(11px,1.1vw,16px);line-height:1.9;letter-spacing:2px;opacity:.92;}
+  #alumni .badges span{display:block;}
+  #alumni .portrait{position:absolute;left:6vw;bottom:4vh;z-index:8;width:min(34vw,430px);
+    border:1px solid rgba(255,255,255,.35);box-shadow:0 18px 60px rgba(0,0,0,.35);}
+  #alumni .portrait img{width:100%;display:block;aspect-ratio:4/3;object-fit:cover;object-position:center 18%;}
+  #alumni .who{position:relative;z-index:9;background:rgba(90,12,12,.94);
+    border-top:1px solid rgba(255,255,255,.28);padding:12px 20px;}
+  #alumni .who .nm{font-size:clamp(19px,2vw,30px);letter-spacing:4px;}
+  #alumni .who .ti{font-size:clamp(11px,1vw,15px);opacity:.85;margin-top:6px;letter-spacing:1px;}
+  #alumni .motto{position:absolute;right:6vw;bottom:8vh;z-index:8;text-align:right;}
+  #alumni .motto .lab{font-size:13px;letter-spacing:5px;opacity:.8;}
+  #alumni .motto .txt{font-size:clamp(24px,2.8vw,44px);letter-spacing:7px;margin-top:10px;font-weight:500;}
+  #alumni .nav{position:absolute;top:50%;z-index:10;width:44px;height:44px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.18);color:#fff;
+    font-size:20px;cursor:pointer;transform:translateY(-50%);}
+  #alumni .nav:hover{background:rgba(255,255,255,.16);}
+  #alumni .nav.prev{left:1.5vw;} #alumni .nav.next{right:1.5vw;}
+  #alumni .close{position:absolute;right:2vw;top:3vh;z-index:11;width:38px;height:38px;
+    border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.2);
+    color:#fff;font-size:18px;cursor:pointer;}
+  #alumni .hint{position:absolute;left:2vw;top:3vh;z-index:11;font-size:12px;letter-spacing:2px;opacity:.7;}
+
   /* ================= 加载页 ================= */
   #loading{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
     background:var(--paper);color:var(--muted);transition:opacity .7s ease,visibility .7s ease;
@@ -180,6 +226,7 @@
   </div>
   <div class="controls">
     <button class="tlink on" id="btnLight"><span class="d"></span>光影</button>
+    <button class="tlink" id="btnSkip" style="display:none">跳过导览</button>
   </div>
 </div>
 
@@ -240,6 +287,30 @@
     </div>
     <div class="cards" id="cards"></div>
   </div>
+</div>
+
+<div id="alumni">
+  <div class="red"></div>
+  <div class="page">
+    <img class="bg-school" src="school_building.jpg" alt="石光中学">
+    <div class="shade"></div>
+  </div>
+  <div class="red-l"></div>
+  <div class="red-r"></div>
+  <div class="center-logo"><img src="school_logo.jpg" alt="石光中学校徽"></div>
+  <div class="page">
+    <div class="head"><div class="cn">石光中学</div><div class="en">Shiguang Middle School</div></div>
+    <div class="badges"><span>福建省一级达标高中</span><span>创办于 1946 年</span></div>
+    <div class="portrait">
+      <img id="alumniPortrait" src="academician_wang.png" alt="院士照片">
+      <div class="who"><div class="nm" id="alumniName">王启明</div><div class="ti" id="alumniTitle">中国科学院院士 · C49届校友</div></div>
+    </div>
+    <div class="motto"><div class="lab">校训</div><div class="txt">励志修身　笃学力行</div></div>
+  </div>
+  <button class="nav prev" id="alumniPrev" aria-label="上一位">‹</button>
+  <button class="nav next" id="alumniNext" aria-label="下一位">›</button>
+  <button class="close" id="alumniClose" aria-label="关闭">×</button>
+  <div class="hint">石光杰出校友</div>
 </div>
 
 <div id="loading">
@@ -304,7 +375,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 // 静态资源版本号：只有改了 scene.glb 或三个 json 才改这里，让二次访问命中浏览器缓存。
 // 之前用 Date.now() 会让每次打开都是新 URL，26 MB 模型永远重新下载。
-const ASSET_VERSION = '20261201e';
+const ASSET_VERSION = '20261203f';
 
 // ===== 加载进度：线稿动画由上面的普通脚本驱动，这里只更新真实进度 =====
 const loadBar = document.getElementById('loadBar');
@@ -331,7 +402,6 @@ function finishLoad() {
 // 总览机位：相机在对建筑中心，旋转绕中心；画面偏左下由 setViewOffset 实现（见 updateViewOffset）
 const OVERVIEW = { pos: [0, 24.4, 38.3], target: [0, 2, 0] };
 const TOPVIEW = { pos: [0, 92, 0.01], target: [0, 0, 0] };
-const GATEVIEW = { pos: [-39, 5, 11], target: [-23.97, 1.4, -1.0] };
 
 // 按需渲染脏标记：只有画面真的变了才出帧，静止时完全不画（省电、省 GPU、不发热）
 let needsRender = true;
@@ -619,6 +689,8 @@ let cams = [];
 let roomsData = [];
 let activeRoom = null;
 let roomFlight = null;   // 房间飞行状态（提前声明：applyQuality 里要用，晚声明会踩 TDZ）
+let tour = null;         // 开场自动导览：加载完成后自动播放一次，播放期间锁住所有操作
+let tourDone = false;
 let viewOffsetFactor = 1;   // 视口偏移强度：1=总览构图，0=居中（房间内 / 飞行途中）
 let allMeshes = [];
 let ceilingMeshes = [];   // 吊顶 / 灯盘 / 灯带：总览时隐藏，进房间时显示
@@ -665,6 +737,7 @@ function setWallCut(on) {
 // 飞行刚开始时沿用起飞前的状态，升到墙顶以上才裁——否则人还在房间里，
 // 四周的墙会在起飞那一帧当面塌成 1.5 m。
 function wantWallCut() {
+  if (tour) return !!tour.cut;
   if (activeRoom) return false;
   if (roomFlight) return !!roomFlight.cut;
   return true;
@@ -706,11 +779,12 @@ function applyQuality() {
   // 远景省掉 20 盏室内点光源（每盏都参与所有片元着色，是实打实的开销）；
   // 亮灭是整体的、渐变的，不会出现"部分模型闪"
   setLocalLights(light && !far);
-  setShowcaseLights(light && !activeRoom && !roomFlight);   // 总览展示灯：飞行/进房间都关
+  setShowcaseLights(light && !activeRoom && !roomFlight && !tour);   // 总览展示灯：飞行/进房间/导览都关
   // 介绍面板：只在"真·总览"出现。房间之间跳转时 activeRoom 会先被清空，
-  // 若不看 roomFlight，飞行途中会闪一下介绍面板。
-  document.getElementById('intro').classList.toggle('on', !activeRoom && !roomFlight);
-  setCeilingVisible(!!activeRoom);
+  // 若不看 roomFlight，飞行途中会闪一下介绍面板。导览途中也不出现。
+  document.getElementById('intro').classList.toggle('on', !activeRoom && !roomFlight && !tour);
+  // 导览途中吊顶按镜头高度决定：走廊里低空显示，越墙时收起。
+  setCeilingVisible(tour ? tour.ceiling : !!activeRoom);
   setWallCut(wantWallCut());   // 总览矮墙 1.5m / 房间内全高 / 飞行中按高度
   updateViewOffset();   // 总览偏左下 / 房间内还原
   contactGroup.visible = light;
@@ -722,6 +796,7 @@ function refreshQuality() {
   const dist = camera.position.distanceTo(controls.target);
   const threshold = farMode ? 20 : 26;   // 滞回：26 m 外切远景，20 m 内切回近景
   const wantFar = !activeRoom && dist > threshold;
+  if (tour) { farStable = 0; return; }   // 导览途中锁定画质档位，镜头经过墙边不会反复切远近景
   if (wantFar !== farMode) {
     // 连续 24 帧（约 0.4 秒）都满足才切，镜头在阈值附近小幅晃动不会反复触发
     if (++farStable >= 24) { farMode = wantFar; farStable = 0; applyQuality(); }
@@ -744,7 +819,10 @@ const PORTALS = [
   { a: '主走廊', b: '蔡丽双实验室', x: [-7.09, -5.71], z: [0.00, 1.10], mid: 0.55, axis: 'z', door: '门_R11_玻璃门_A' },
   { a: '主走廊', b: '蔡丽双实验室', x: [8.60, 9.98], z: [0.00, 1.10], mid: 0.55, axis: 'z', door: '门_R11_玻璃门_B' },
   { a: '智行创新实验室', b: '主走廊', x: [-4.90, -3.52], z: [-3.10, -2.00], mid: -2.55, axis: 'z', door: '门_R01_玻璃门_U7' },
-  { a: '慧眼数据舱', b: '主走廊', x: [21.79, 22.79], z: [-3.10, -2.00], mid: -2.55, axis: 'z', door: '门_R06_玻璃门' }
+  { a: '慧眼数据舱', b: '主走廊', x: [21.79, 22.79], z: [-3.10, -2.00], mid: -2.55, axis: 'z', door: '门_R06_玻璃门' },
+  // 2026-12-02：会议室（R05）南墙玻璃门，门轴 x10.325~11.675 / z≈−2.58。
+  // 条带跨过 WALL_MARGIN=0.32（室内 z≤−3.02、走廊 z≥−2.08），否则门口会卡住。
+  { a: '会议室', b: '主走廊', x: [10.20, 11.80], z: [-3.10, -2.00], mid: -2.55, axis: 'z', door: 'R05_玻璃门_技术同款' }
 ];
 
 // 房间内的实体障碍（three.js 坐标，z = -Y），漫游时不可穿越
@@ -861,6 +939,7 @@ function cleanName(n) {
 let NAVITEMS = [];
 
 function selectIndex(i) {
+  if (tour) return;   // 开场导览期间不响应任何导航
   const it = NAVITEMS[i];
   if (!it) return;
   document.querySelectorAll('.room').forEach((x, k) => x.classList.toggle('active', k === i));
@@ -876,8 +955,7 @@ function selectIndex(i) {
 function buildChips() {
   const views = [
     { name: '总览', preset: OVERVIEW, room: null },
-    { name: '顶视', preset: TOPVIEW, room: null },
-    { name: '大门', preset: GATEVIEW, room: null }
+    { name: '顶视', preset: TOPVIEW, room: null }
   ];
   const rooms = cams.map(c => {
     const rm = roomsData.find(r => r.camera === c.name) || null;
@@ -908,7 +986,7 @@ function buildChips() {
     b.innerHTML = `<span class="n">${String(k + 1).padStart(2, '0')}</span>`
       + `<div class="nm">${it.full}</div>`
       + `<div class="st">${st}</div>`;
-    b.addEventListener('click', () => selectIndex(3 + k));
+    b.addEventListener('click', () => selectIndex(views.length + k));
     cards.appendChild(b);
   });
   document.getElementById('gridCount').textContent = rooms.length + ' 个空间';
@@ -1017,6 +1095,7 @@ function loadModel() {
     lastQualityKey = '';   // 新材质刚进场，强制重刷一次画质档位
     try { refreshQuality(); applyQuality(); } catch (e) { console.error('画质初始化失败', e); }
     finishLoad();
+    setTimeout(startTour, 480);   // 等加载遮罩淡出，再开始开场导览
   }, event => {
     if (event.lengthComputable && event.total > 0) {
       setLoad(14 + 78 * (event.loaded / event.total), '正在下载 3D 模型…');
@@ -1064,6 +1143,7 @@ const helpPop = document.getElementById('helpPop');
 const gridEl = document.getElementById('grid');
 
 btnLight.addEventListener('click', () => {
+  if (tour) return;
   setLighting(!lightingOn);
   btnLight.classList.toggle('on', lightingOn);
 });
@@ -1071,12 +1151,13 @@ btnLight.addEventListener('click', () => {
 // 空间索引卡片墙
 function openGrid() { gridEl.classList.add('open'); helpPop.classList.remove('open'); }
 function closeGrid() { gridEl.classList.remove('open'); }
-document.getElementById('btnAll').addEventListener('click', openGrid);
+document.getElementById('btnAll').addEventListener('click', () => { if (!tour) openGrid(); });
 document.getElementById('btnClose').addEventListener('click', closeGrid);
 gridEl.addEventListener('click', e => { if (e.target === gridEl) closeGrid(); });
 
 // 操作说明浮层
 document.getElementById('btnHelp').addEventListener('click', e => {
+  if (tour) return;
   e.stopPropagation();
   helpPop.classList.toggle('open');
 });
@@ -1252,7 +1333,9 @@ function clampPos() {
 // 其余玻璃门点一下开约 80°，再点关上。只改变视觉，不动碰撞。
 const OPEN_DOORS = new Set([
   '门_R08_玻璃门', '门_R09_创美一玻璃门', '门_R10_创美二玻璃门',
-  '门_R11_玻璃门_A', '门_R11_玻璃门_B', '门_R06_玻璃门', '门_R01_玻璃门_U7'
+  '门_R11_玻璃门_A', '门_R11_玻璃门_B', '门_R06_玻璃门', '门_R01_玻璃门_U7',
+  'R05_玻璃门_技术同款',  // 会议室南墙（three.js 北侧）玻璃门：整片单扇，网页里按合页转
+  '门_R11_K2'             // 实验室室内玻璃隔断门：沿 z 展开，合页在 z 端，向 +x 开
 ]);
 const doors = [];
 const doorTargets = [];
@@ -1269,35 +1352,51 @@ function setupDoors() {
     // 固定片_* / 彩带_固定_* 留在原处。门节点剩下的只有门框，不能跟着转 —— 转起来会整块甩出墙洞。
     const suffix = o.name.replace(/^门_/, '');
     let leaf = model.getObjectByName('门扇_' + suffix);
+    // 整片单扇门：R06 数据舱合页在西侧；R05 会议室合页在东侧（玻璃 x10.355~11.645，把手偏西）；
+    // R11_K2 实验室隔断门沿 z 展开，合页在 z 小端（靠楼梯口 z=1.72），向 +x 开。
+    const isK2 = o.name === '门_R11_K2';
+    const singleLeaf = !leaf && (o.name === '门_R06_玻璃门' || o.name === 'R05_玻璃门_技术同款' || isK2);
     let hingeAtEast = true;                         // 拆出来的门扇都在东片，合页落在东侧外框
-    if (!leaf) {
-      // 单片门（R06 数据舱）：整扇只有一片玻璃、还在门节点里，整片当门扇，合页在西侧外框。
+    if (singleLeaf) {
       const glass = [];
       o.traverse(c => { if (c.isMesh && /玻璃门/.test((c.material && c.material.name) || '')) glass.push(c); });
       leaf = glass[0];
-      hingeAtEast = false;
+      hingeAtEast = o.name !== '门_R06_玻璃门';     // R06 西合页，R05 东合页（K2 不用这个标志）
     }
     if (!leaf) continue;
-    // 彩带东半段、门把手（含顶部闭门器）都要跟着门扇一起转
-    const ribbon = model.getObjectByName('彩带_门扇_' + suffix);
-    const handle = model.getObjectByName('把手_门扇_' + suffix);
+    // 彩带东半段、门把手（含顶部闭门器）都要跟着门扇一起转。
+    // R05 是整片单扇：彩带和把手都还在门节点里，没有拆出的独立对象，直接按材质名找。
+    let ribbon = model.getObjectByName('彩带_门扇_' + suffix);
+    let handle = model.getObjectByName('把手_门扇_' + suffix);
+    if (singleLeaf) {
+      const parts = [];
+      o.traverse(c => { if (c.isMesh) parts.push(c); });
+      if (!ribbon) ribbon = parts.find(c => /门彩带/.test((c.material && c.material.name) || ''));
+      if (!handle) handle = parts.find(c => /工作柜脚/.test((c.material && c.material.name) || ''));
+    }
     // 走廊侧看到的就是这半扇固定玻璃 —— 它不转，但必须能点开这扇门，
     // 否则射线会穿过它继续往后飞，落空（门不动）或者打中走廊深处另一扇门（串门）。
     const fixedPanel = model.getObjectByName('固定片_' + suffix);
     const fixedRibbon = model.getObjectByName('彩带_固定_' + suffix);
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(leaf);       // 合页按门扇自己的包围盒定位
-    const hx = hingeAtEast ? box.max.x : box.min.x;
-    const hz = (box.min.z + box.max.z) / 2;
-    // 单边开门，只朝房间内侧开：南侧房间门（z≈0.6）往 +z 转，北侧房间门（z≈-2.55）往 −z 转。
-    // 合页在东端时门扇自由端朝西，转向与合页在西端时相反。
-    const dir = hingeAtEast ? (hz > 0 ? 1 : -1) : (hz > 0 ? -1 : 1);
+    // K2 沿 z 展开（x≈3.6 常量）：合页在 z 小端，门扇绕竖轴向 +x 摆。
+    // 其余门沿 x 展开（z≈常量）：合页在 x 东端或西端。
+    const hx = isK2 ? (box.min.x + box.max.x) / 2 : (hingeAtEast ? box.max.x : box.min.x);
+    const hz = isK2 ? box.min.z : (box.min.z + box.max.z) / 2;
+    // 单边开门，只朝房间内侧开：南侧房间门（z≈0.6）往 +z 转，北侧房间门（z≈−2.55）往 −z 转。
+    // 合页在东端时门扇自由端朝西，转向与合页在西端时相反。K2 固定 dir=1（向 +x 实验室侧）。
+    const dir = isK2 ? 1 : (hingeAtEast ? (hz > 0 ? 1 : -1) : (hz > 0 ? -1 : 1));
 
     // 门洞矩形（世界坐标）：门扇 + 固定片两片玻璃合起来就是整个洞口。
-    // 所有可开合玻璃门都开在 z 为常数的墙上，矩形铺在 x-y 面，用来给射线做兜底判定。
+    // 常规门开在 z 为常数的墙上，矩形铺在 x-y 面；K2 在 x 为常数的墙上，矩形铺在 z-y 面。
     const holeBox = new THREE.Box3().setFromObject(leaf);
     if (fixedPanel) holeBox.union(new THREE.Box3().setFromObject(fixedPanel));
-    const hole = {
+    const hole = isK2 ? {
+      axis: 'x', x: (holeBox.min.x + holeBox.max.x) / 2,
+      y0: holeBox.min.y - 0.03, y1: holeBox.max.y + 0.03,
+      z0: holeBox.min.z - 0.03, z1: holeBox.max.z + 0.03
+    } : {
       x0: holeBox.min.x - 0.03, x1: holeBox.max.x + 0.03,
       y0: holeBox.min.y - 0.03, y1: holeBox.max.y + 0.03,
       z: (holeBox.min.z + holeBox.max.z) / 2
@@ -1336,11 +1435,17 @@ function pickDoorByHole(ray, maxDist) {
   for (const d of doors) {
     const h = d.hole;
     if (!h) continue;
-    if (Math.abs(ray.direction.z) < 1e-4) continue;
-    const t = (h.z - ray.origin.z) / ray.direction.z;   // 到该门所在墙面的距离
+    // 常规门在 z=常量墙面；K2 在 x=常量墙面，射线与哪个面平行就跳过哪个。
+    const axis = h.axis === 'x' ? 'x' : 'z';
+    if (Math.abs(ray.direction[axis]) < 1e-4) continue;
+    const t = (h[axis] - ray.origin[axis]) / ray.direction[axis];   // 到该门所在墙面的距离
     if (t <= 0 || t >= bestD) continue;
     _holeHit.copy(ray.direction).multiplyScalar(t).add(ray.origin);
-    if (_holeHit.x < h.x0 || _holeHit.x > h.x1) continue;
+    if (axis === 'x') {
+      if (_holeHit.z < h.z0 || _holeHit.z > h.z1) continue;
+    } else {
+      if (_holeHit.x < h.x0 || _holeHit.x > h.x1) continue;
+    }
     if (_holeHit.y < h.y0 || _holeHit.y > h.y1) continue;
     best = d; bestD = t;
   }
@@ -1348,6 +1453,7 @@ function pickDoorByHole(ray, maxDist) {
 }
 
 function tryDoorClick(e) {
+  if (tour) return;
   if (!doorRaycaster || !doorTargets.length) return;
   const rect = renderer.domElement.getBoundingClientRect();
   doorNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1477,6 +1583,7 @@ function flyTo(pos, target, dur = 900) {
   };
 }
 renderer.domElement.addEventListener('pointerdown', e => {
+  if (tour) return;
   anim = null;
   invalidate();
   moved = 0;
@@ -1501,13 +1608,17 @@ renderer.domElement.addEventListener('pointermove', e => {
 });
 renderer.domElement.addEventListener('pointerup', e => {
   dragging = false;
-  if (moved < 6) tryDoorClick(e);
+  if (moved < 6) {
+    tryAlumniClick(e);
+    if (alumniEl.classList.contains('on')) return;
+    tryDoorClick(e);
+  }
   if (renderer.domElement.hasPointerCapture && renderer.domElement.hasPointerCapture(e.pointerId)) {
     renderer.domElement.releasePointerCapture(e.pointerId);
   }
 });
 renderer.domElement.addEventListener('wheel', e => {
-  if (!activeRoom) return;
+  if (tour || !activeRoom) return;
   e.preventDefault();
   const fwd = new THREE.Vector3(-Math.sin(fpYaw), 0, -Math.cos(fpYaw));
   const step = -e.deltaY * 0.0022;
@@ -1517,7 +1628,7 @@ renderer.domElement.addEventListener('wheel', e => {
   invalidate();
 }, { passive: false });
 window.addEventListener('keydown', e => {
-  if (!activeRoom) return;
+  if (tour || !activeRoom) return;
   if (['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'].includes(e.code)) {
     e.preventDefault();
     keys.add(e.code);
@@ -1527,6 +1638,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { keys.delete(e.code); invalidate(); });
 
 renderer.domElement.addEventListener('dblclick', () => {
+  if (tour) return;
   document.querySelectorAll('.room').forEach((x, i) => x.classList.toggle('active', i === 0));
   exitRoom();
   flyTo(OVERVIEW.pos, OVERVIEW.target);
@@ -1535,12 +1647,254 @@ renderer.domElement.addEventListener('dblclick', () => {
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const smooth01 = t => { const x = clampNum(t, 0, 1); return x * x * (3 - 2 * x); };
 
+// ===== 开场自动导览 =====
+// 2026-12-02 重做：从入口区域内侧出发，像人一样贴地走进每间房，最后从走廊西端升回总览。
+// 整段由一个时间轴驱动的镜头状态机接管，期间锁住全部交互；结束交还 OrbitControls。
+const TOUR_UP = new THREE.Vector3(0, 1, 0);
+const TOUR_M = new THREE.Matrix4();
+const TOUR_Q = new THREE.Quaternion();
+const TOUR_EYE = 1.62;   // 人眼高度：全程贴地，不飞
+
+function tourLook(pos, target) {
+  // pos / target 都可能是数组或 Vector3，Matrix4.lookAt 只接受 Vector3；
+  // 传数组会得到 NaN 四元数（表现为 uniform 上传报错）。up 也必须传副本。
+  const eye = Array.isArray(pos) ? new THREE.Vector3(...pos) : pos;
+  const m = new THREE.Matrix4().lookAt(eye, new THREE.Vector3(target[0], target[1], target[2]), new THREE.Vector3(0, 1, 0));
+  return new THREE.Quaternion().setFromRotationMatrix(m);
+}
+function tourYaw(base, a) {
+  return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a).multiply(base);
+}
+
+// 导览序列：每段都从上一段结束的位置和朝向接着走，段与段之间不跳。
+function tourSeq(startPos, startQ) {
+  return { pos: new THREE.Vector3(...startPos), q: startQ.clone(), segs: [] };
+}
+// 行走：先站定转到行进方向，再匀速直走（走路途中视线不甩）。
+// 这样转身和迈步是两件事，不会“边走边扭头”或“加速冲进去”。
+function seqWalk(S, to, durOverride) {
+  const from = S.pos.clone(), b = new THREE.Vector3(...to);
+  const dir = b.clone().sub(from).normalize();
+  // 注视点放在前进方向前方，不能用 b 自己——lookAt(b,b) 会退化成 NaN。
+  const ahead = b.clone().add(dir.clone().multiplyScalar(5));
+  const qWalk = tourLook(from, ahead.toArray());
+  // 当前朝向与行进方向差得多，就先原地转身（约 1 rad/s，转 90° 用 1.6 秒）
+  const delta = S.q.angleTo(qWalk);
+  if (delta > 0.08) {
+    S.segs.push({
+      kind: 'hold', p0: from.clone(), p1: from.clone(),
+      q0: S.q.clone(), q1: qWalk.clone(),
+      dur: Math.round(delta / 1.6 * 1000), ceiling: true
+    });
+    S.q.copy(qWalk);
+  }
+  const dur = durOverride || Math.max(380, from.distanceTo(b) / 1.9 * 1000);   // 匀速 1.9 m/s
+  S.segs.push({ kind: 'line', p0: from, p1: b.clone(), q0: qWalk.clone(), q1: qWalk.clone(), dur, ceiling: true });
+  S.pos.copy(b); S.q.copy(qWalk);
+}
+// 原地转身看某处（不移动）
+function seqTurn(S, look, dur) {
+  const q1 = tourLook(S.pos, look);
+  S.segs.push({ kind: 'hold', p0: S.pos.clone(), p1: S.pos.clone(), q0: S.q.clone(), q1, dur, ceiling: true });
+  S.q.copy(q1);
+}
+// 门前静立：人不动，门自动开，镜头从走廊行进方向缓缓转向房间里面
+function seqDoor(S, door, look, dur) {
+  const q1 = tourLook(S.pos, look);
+  S.segs.push({ kind: 'door', p0: S.pos.clone(), p1: S.pos.clone(), q0: S.q.clone(), q1, door, dur, ceiling: true });
+  S.q.copy(q1);
+}
+
+function buildTourSegs() {
+  const E = TOUR_EYE, Z = -1.0;
+  // 两个观察点：第一点就是穿过门洞的落点（进门即停看），第二点是它的对角。
+  // side: 'n' 房间在走廊 +z 侧，'s' 在 −z 侧；对角点避开 OBSTACLES 家具盒。
+  const ROOMS = [
+    { x: 22.3,  door: '门_R06_玻璃门',        side: 's',
+      l1: [23.8, 1.5, -6.6],                         // 数据：进门看东墙大屏
+      v2: [20.9, E, -8.2], l2: [22.6, 1.5, -4.6] },  // 对角（西南）回看门口
+    { x: 11.0,  door: 'R05_玻璃门_技术同款',  side: 's',
+      l1: [15.4, 1.5, -7.4],                         // 会议：进门看南墙大屏
+      v2: [18.6, E, -10.2], l2: [12.0, 1.5, -5.0] }, // 对角（东南）回看
+    // 蔡丽双实验室被 x≈3.6 玻璃墙分成东西两半，按两个房间分别进出，观察点不跨墙
+    { x: 9.3,   door: '门_R11_玻璃门_B',      side: 'n',
+      l1: [6.4, 1.5, 5.4],                           // 实验室东半：进门看东侧工作台
+      v2: [4.6, E, 8.6], l2: [8.5, 1.5, 4.0] },      // 东半对角（西北）回看，不过玻璃墙
+    { x: -4.2,  door: '门_R01_玻璃门_U7',     side: 's',
+      l1: [-8.0, 1.5, -5.6],                         // 智行：进门看训练场
+      v2: [-13.5, E, -8.4], l2: [-6.0, 1.5, -4.2] }, // 对角方向（西南）回看
+    { x: -6.4,  door: '门_R11_玻璃门_A',      side: 'n',
+      l1: [0.5, 1.5, 5.0],                           // 实验室西半：进门看中央区
+      v2: [1.2, E, 8.8], l2: [-6.0, 1.5, 3.0] },     // 西半对角（东南）回看，避显示屏/玻璃墙
+    { x: -12.2, door: '门_R10_创美二玻璃门',  side: 'n',
+      l1: [-9.8, 1.5, 5.8],                          // 创美二：进门看东墙洞洞板
+      v2: [-8.2, E, 8.4], l2: [-12.0, 1.5, 4.0] },   // 对角（东南）回看
+    { x: -16.0, door: '门_R09_创美一玻璃门',  side: 'n',
+      l1: [-14.6, 1.5, 5.4],                         // 创美一：进门看主题墙
+      v2: [-17.4, E, 8.2], l2: [-15.2, 1.5, 3.0] },  // 对角（西北）回看
+    { x: -20.6, door: '门_R08_玻璃门',        side: 'n',
+      l1: [-20.0, 1.5, 5.0],                         // 技术：进门看主题墙
+      // 技术中心是 L 形：主区 x−21.9~−18.4 全深，西区 x−24.4~−21.9 只有 z5.5~9.7。
+      // 先在北区走到 z6.4（越过西区起点 5.5）再西拐，避免斜穿凹角墙。
+      via: [[-20.4, E, 6.4]],
+      v2: [-23.4, E, 8.4], l2: [-20.2, 1.5, 3.0] }   // 对角（西北）回看
+  ];
+
+  // 起点：入口走廊（R12）内侧、大门里侧，先转看西墙主题墙
+  const start = [17.6, E, 8.8];
+  const S = tourSeq(start, tourLook(start, [11.0, 1.5, 4.6]));
+  seqTurn(S, [11.0, 1.5, 4.6], 2000);                     // 开场原地停 2 秒再看主题墙
+  seqWalk(S, [17.6, E, 3.2]);                             // 转身到行进方向后匀速走
+  seqWalk(S, [17.6, E, Z]);                               // 转入主走廊
+
+  // 逐间走访：走廊走到门前 → 转头正对门、开门 → 直走进房 → 两个观察点各停 2 秒 → 转回门 → 直走退出
+  for (const r of ROOMS) {
+    const hall = [r.x, E, Z];
+    if (Math.abs(hall[0] - S.pos.x) > 0.3) seqWalk(S, hall);   // 沿走廊走到门前
+    const doorZ = r.side === 'n' ? 0.6 : -2.6;                 // 门洞中心 z
+    seqDoor(S, r.door, [r.x, E, doorZ], 1100);                 // 站定转头看门，门自动开
+    const inside = [r.x, E, r.side === 'n' ? 2.4 : -3.8];      // 门内落点 = 观察点 1
+    seqWalk(S, inside);                                        // 直着穿过门洞，站定就是第一观察点
+    seqTurn(S, r.l1, 1100);                                    // 进门即停看主展示
+    if (r.via) for (const p of r.via) seqWalk(S, p);           // L 形房间：绕开凹角
+    seqWalk(S, r.v2);                                          // 走到对角观察点 2
+    seqTurn(S, r.l2, 1100);                                    // 停看
+    seqTurn(S, [r.x, E, doorZ], 950);                          // 转回门的方向
+    if (r.via) for (const p of [...r.via].reverse()) seqWalk(S, p);  // 原路绕回
+    seqWalk(S, inside);                                        // 直走回门内
+    seqWalk(S, hall);                                          // 直着穿门洞退出到走廊
+  }
+
+  // 走廊西端 → 拉升回斜俯视总览（唯一一段飞行）
+  const west = [-22.8, E, Z];
+  if (Math.abs(west[0] - S.pos.x) > 0.3) seqWalk(S, west);
+  const p1 = new THREE.Vector3(...OVERVIEW.pos);
+  const w = S.pos.clone();
+  S.segs.push({
+    kind: 'arc', p0: w, p1,
+    ctrl: new THREE.Vector3((w.x + p1.x) * 0.5, 34 * 2 - (w.y + p1.y) * 0.5, (w.z + p1.z) * 0.5),
+    q0: S.q.clone(), q1: tourLook(p1, OVERVIEW.target),
+    look: new THREE.Vector3(...OVERVIEW.target), dur: 3600, ceiling: false
+  });
+  return S.segs;
+}
+
+function startTour() {
+  const q = new URLSearchParams(location.search);
+  // ?tour=0 / ?eye= / ?view=top 供调试跳过导览
+  if (tourDone || q.get('tour') === '0' || q.has('eye') || q.get('view') === 'top') return;
+  const segs = buildTourSegs();
+  tour = {
+    segs, start: performance.now(),
+    total: segs.reduce((a, s) => a + s.dur, 0),
+    ceiling: true, cut: false, segIdx: -1
+  };
+  activeRoom = null;
+  roomFlight = null;
+  anim = null;
+  controls.enabled = false;
+  document.body.classList.add('inroom');
+  farMode = false;
+  farStable = 0;
+  viewOffsetFactor = 0;
+  camera.rotation.order = 'YXZ';
+  camera.position.copy(segs[0].p0);
+  camera.quaternion.copy(segs[0].q0);
+  setCeilingVisible(true);
+  setWallCut(false);
+  updateViewOffset();
+  lastQualityKey = '';
+  applyQuality();
+  document.getElementById('btnSkip').style.display = '';   // 导览期间显示跳过按钮
+  invalidate();
+}
+
+function updateTour(now) {
+  const T = tour;
+  const el = now - T.start;
+  let acc = 0, idx = T.segs.length - 1;
+  for (let i = 0; i < T.segs.length; i++) {
+    if (el < acc + T.segs[i].dur) { idx = i; break; }
+    acc += T.segs[i].dur;
+  }
+  const s = T.segs[idx];
+  // 每段开头：门前静立段触发对应玻璃门自动打开
+  if (idx !== T.segIdx) {
+    T.segIdx = idx;
+    if (s.door) {
+      const rec = doorByName.get(s.door);
+      if (rec) { rec.open = true; rec.target = rec.dir * 1.40; }
+    }
+  }
+  const k = clampNum((el - acc) / s.dur, 0, 1);
+  const e = ease(k), sm = smooth01(k);
+  if (s.kind === 'hold' || s.kind === 'door') {
+    camera.position.copy(s.p0);
+    camera.quaternion.copy(s.q0).slerp(s.q1, sm);
+  } else if (s.kind === 'line') {
+    // 匀速直线走：位置按 k 线性插值，不用缓入缓出；朝向段内不变（转身已在段外拆开）。
+    camera.position.lerpVectors(s.p0, s.p1, k);
+    camera.quaternion.copy(s.q0).slerp(s.q1, sm);
+  } else {
+    const u = 1 - e;
+    camera.position.set(
+      u * u * s.p0.x + 2 * u * e * s.ctrl.x + e * e * s.p1.x,
+      u * u * s.p0.y + 2 * u * e * s.ctrl.y + e * e * s.p1.y,
+      u * u * s.p0.z + 2 * u * e * s.ctrl.z + e * e * s.p1.z
+    );
+    TOUR_M.lookAt(camera.position, s.look, TOUR_UP);
+    TOUR_Q.setFromRotationMatrix(TOUR_M);
+    camera.quaternion.copy(s.q0)
+      .slerp(TOUR_Q, smooth01(k / 0.22))
+      .slerp(s.q1, smooth01((k - 0.62) / 0.38));
+  }
+  // 只在最后拉升那段裁墙；地面行走全程保持全高墙，人从门洞走进去，不穿墙。
+  const cut = s.kind === 'arc';
+  if (cut !== T.cut) { T.cut = cut; setWallCut(cut); }
+  if (s.ceiling !== T.ceiling) { T.ceiling = s.ceiling; setCeilingVisible(s.ceiling); }
+  if (el >= T.total) endTour();
+}
+
+function endTour() {
+  tour = null;
+  tourDone = true;
+  activeRoom = null;
+  roomFlight = null;
+  anim = null;
+  controls.enabled = true;
+  document.body.classList.remove('inroom');
+  camera.position.set(...OVERVIEW.pos);
+  controls.target.set(...OVERVIEW.target);
+  controls.update();
+  farMode = true;
+  farStable = 0;
+  viewOffsetFactor = 1;
+  setCeilingVisible(false);
+  setWallCut(true);
+  updateViewOffset();
+  lastQualityKey = '';
+  applyQuality();
+  refreshQuality();
+  document.querySelectorAll('.room').forEach((x, i) => x.classList.toggle('active', i === 0));
+  document.getElementById('btnSkip').style.display = 'none';   // 导览结束隐藏跳过按钮
+  lastFrame = performance.now();
+  invalidate();
+}
+
+// 跳过导览：立刻结束，回到总览并交还控制权
+document.getElementById('btnSkip').addEventListener('click', () => {
+  if (tour) endTour();
+});
+
 function loop(now) {
   requestAnimationFrame(loop);
 
   // 动画/阻尼期间必须持续出帧，静止时一帧都不画
   let active = false;
-  if (roomFlight) {
+  if (tour) {
+    active = true;
+    updateTour(now);
+  } else if (roomFlight) {
     active = true;
     const f = roomFlight;
     const t = now - f.start;
@@ -1575,7 +1929,7 @@ function loop(now) {
   }
   // 视口偏移逐帧逼近目标值：总览要构图偏移，房间内/飞行中要居中。
   // 直接切会让整幅画面横跳一下，这里做 0.3 秒左右的过渡。
-  const wantOfs = (!activeRoom && !roomFlight) ? 1 : 0;
+  const wantOfs = (!activeRoom && !roomFlight && !tour) ? 1 : 0;
   if (Math.abs(viewOffsetFactor - wantOfs) > 0.002) {
     viewOffsetFactor += (wantOfs - viewOffsetFactor) * 0.14;
     updateViewOffset();
@@ -1585,7 +1939,7 @@ function loop(now) {
     updateViewOffset();
     active = true;
   }
-  if (!activeRoom && !roomFlight && controls.update()) active = true;   // OrbitControls 阻尼未停
+  if (!activeRoom && !roomFlight && !tour && controls.update()) active = true;   // OrbitControls 阻尼未停
   if (activeRoom) {
     const dt = Math.min((now - lastFrame) / 1000, 0.05);
     lastFrame = now;
@@ -1613,7 +1967,7 @@ function loop(now) {
     camera.rotation.set(fpPitch, fpYaw, 0);
   }
   if (updateDoors()) active = true;
-  if (!roomFlight) refreshQuality();   // 每帧判定远景/近景；飞行途中不切档，落地再判
+  if (!roomFlight && !tour) refreshQuality();   // 每帧判定远景/近景；飞行途中不切档，落地再判
 
   if (!active && !needsRender) return;   // 画面没变：跳过整帧，零 GPU 开销
   needsRender = false;
@@ -1628,6 +1982,61 @@ function loop(now) {
   if (bobLift) camera.position.y -= bobLift;
 }
 requestAnimationFrame(loop);
+
+// ===== 荣誉石光墙：点击院士弹出全屏介绍 =====
+const ALUMNI = [
+  { name: '王启明', title: '中国科学院院士 · C49届校友', img: 'academician_wang.png' },
+  { name: '吴新涛', title: '中国科学院院士 · C52届校友', img: 'academician_wu.png' },
+  { name: '高武图', title: '中国科学院院士 · C60届校友', img: 'academician_gao.png' }
+];
+let alumniIdx = 0;
+const alumniEl = document.getElementById('alumni');
+const portraitEl = document.getElementById('alumniPortrait');
+const nameEl = document.getElementById('alumniName');
+const titleEl = document.getElementById('alumniTitle');
+
+function showAlumni(i) {
+  alumniIdx = (i + ALUMNI.length) % ALUMNI.length;
+  const a = ALUMNI[alumniIdx];
+  portraitEl.src = a.img;
+  nameEl.textContent = a.name;
+  titleEl.textContent = a.title;
+  if (!alumniEl.classList.contains('on')) {
+    alumniEl.classList.add('on');
+    requestAnimationFrame(() => alumniEl.classList.add('open'));   // 触发幕布拉开动画
+  }
+}
+function closeAlumni() {
+  alumniEl.classList.remove('open');
+  setTimeout(() => alumniEl.classList.remove('on'), 500);
+}
+document.getElementById('alumniPrev').addEventListener('click', () => showAlumni(alumniIdx - 1));
+document.getElementById('alumniNext').addEventListener('click', () => showAlumni(alumniIdx + 1));
+document.getElementById('alumniClose').addEventListener('click', closeAlumni);
+alumniEl.addEventListener('click', e => { if (e.target === alumniEl) closeAlumni(); });
+window.addEventListener('keydown', e => {
+  if (!alumniEl.classList.contains('on')) return;
+  if (e.key === 'Escape') closeAlumni();
+  else if (e.key === 'ArrowLeft') showAlumni(alumniIdx - 1);
+  else if (e.key === 'ArrowRight') showAlumni(alumniIdx + 1);
+});
+
+// 射线命中荣誉墙贴图时，按命中的横向位置判断点了哪位院士
+function tryAlumniClick(e) {
+  if (tour) return;
+  const wall = model && model.getObjectByName('墙绘_荣誉石光_R05');
+  if (!wall) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  doorNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  doorNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(doorNdc, camera);
+  const hit = rc.intersectObject(wall, false)[0];
+  if (!hit || !hit.uv) return;
+  // 贴图从左到右三位院士的名牌中心约在 u=0.30 / 0.56 / 0.82，按此分三段
+  const u = hit.uv.x;
+  showAlumni(u < 0.43 ? 0 : (u < 0.69 ? 1 : 2));
+}
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
